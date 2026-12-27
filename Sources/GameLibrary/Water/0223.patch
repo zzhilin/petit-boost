@@ -1,0 +1,524 @@
+; patches ps_8f97b5ba_09294cb027c6533290aba4a0ddbac736ab3dd05e
+; notes depth 256 sampler 120 pixel 245 near 17 far 262
+; the patch of this shader in Sources/GameLibrary/Shaders with one look at the notes about the depth in front of the loop (Sources/GameLibrary/water.h explains them), and a short way past the surf where it has no strength
+<<<<<<<
+  br label %loop_entrance
+
+loop_entrance:                                    ; preds = %end_if48, %if_true45
+  %.sroa.4952.0 = phi i32 [ %2642, %if_true45 ], [ %2730, %end_if48 ]
+  %.sroa.4949.0 = phi i32 [ %2641, %if_true45 ], [ %2731, %end_if48 ]
+  %.sroa.4942.0 = phi i32 [ %2440, %if_true45 ], [ %2679, %end_if48 ]
+  %.sroa.4706.0 = phi i32 [ %2633, %if_true45 ], [ %2670, %end_if48 ]
+  %.sroa.4657.0 = phi i32 [ %2632, %if_true45 ], [ %2669, %end_if48 ]
+  %.sroa.4591.0 = phi i32 [ %2631, %if_true45 ], [ %2668, %end_if48 ]
+  %.sroa.4523.0 = phi i32 [ %2630, %if_true45 ], [ %2667, %end_if48 ]
+  %.sroa.2221.1 = phi i32 [ 0, %if_true45 ], [ %2732, %end_if48 ]
+=======
+  br label %sm.pre
+
+sm.pre:
+  %sm.2644 = load <4 x i32> addrspace(2)*, <4 x i32> addrspace(2)* addrspace(2)* %27, align 8
+  %sm.maxp = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %sm.2644, i64 263, i64 3
+  %sm.maxq = bitcast i32 addrspace(2)* %sm.maxp to float addrspace(2)*
+  %sm.max = load float, float addrspace(2)* %sm.maxq, align 4
+  %sm.farpp = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %sm.2644, i64 262, i64 2
+  %sm.farpq = bitcast i32 addrspace(2)* %sm.farpp to float addrspace(2)*
+  %sm.farp = load float, float addrspace(2)* %sm.farpq, align 4
+  %sm.pxp = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %sm.2644, i64 245, i64 0
+  %sm.pxq = bitcast i32 addrspace(2)* %sm.pxp to float addrspace(2)*
+  %sm.px = load float, float addrspace(2)* %sm.pxq, align 4
+  %sm.pyp = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %sm.2644, i64 245, i64 1
+  %sm.pyq = bitcast i32 addrspace(2)* %sm.pyp to float addrspace(2)*
+  %sm.py = load float, float addrspace(2)* %sm.pyq, align 4
+  %sm.plain = extractelement <2 x i1> %.not3643, i64 0
+  %sm.d0 = extractelement <4 x float> %2586, i64 0
+  %sm.d1 = extractelement <4 x float> %2586, i64 1
+  %sm.s = extractelement <4 x float> %2582, i64 0
+  %sm.a0 = bitcast i32 %2630 to float
+  %sm.a1 = bitcast i32 %2631 to float
+  %sm.a2 = bitcast i32 %2632 to float
+  %sm.a3 = bitcast i32 %2633 to float
+  %sm.zs = bitcast i32 %2440 to float
+  %sm.hv = bitcast <4 x i32> %2588 to <4 x float>
+  %sm.hk = extractelement <4 x float> %sm.hv, i64 2
+  %sm.hn = extractelement <4 x float> %sm.hv, i64 3
+  %sm.dx = select i1 %sm.plain, float %sm.d0, float %sm.d1
+  %sm.dy = select i1 %sm.plain, float %sm.d1, float %sm.d0
+  %sm.ax = select i1 %sm.plain, float %sm.a0, float %sm.a1
+  %sm.ay = select i1 %sm.plain, float %sm.a1, float %sm.a0
+  %sm.gx = fmul reassoc nsz arcp contract afn float %sm.dx, %sm.s
+  %sm.gy = fmul reassoc nsz arcp contract afn float %sm.dy, %sm.s
+  %tl.up = fcmp reassoc nsz arcp contract afn ogt float %sm.gy, 0x3F847AE140000000
+  %tl.few = fcmp reassoc nsz arcp contract afn olt float %sm.gy, 0x4054C00000000000
+  %tl.away = fcmp reassoc nsz arcp contract afn olt float %sm.hk, 0xBD71979980000000
+  %tl.t = fdiv reassoc nsz arcp contract afn float %sm.gx, %sm.gy
+  %tl.ta = call reassoc nsz arcp contract afn float @air.fast_fabs.f32(float %tl.t)
+  %tl.narrow = fcmp reassoc nsz arcp contract afn olt float %tl.ta, 0x3FD9930BE0000000
+  %tl.x1 = fadd reassoc nsz arcp contract afn float %sm.ax, %sm.gx
+  %tl.y1 = fadd reassoc nsz arcp contract afn float %sm.ay, %sm.gy
+  %tl.w = call i32 @air.get_width_texture_2d_array(%struct._texture_2d_array_t addrspace(1)* %sm.tiles, i32 0)
+  %tl.h = call i32 @air.get_height_texture_2d_array(%struct._texture_2d_array_t addrspace(1)* %sm.tiles, i32 0)
+  %tl.cxf = fmul reassoc nsz arcp contract afn float %tl.x1, 0x3F90000000000000
+  %tl.cyf = fmul reassoc nsz arcp contract afn float %tl.y1, 0x3F90000000000000
+  %tl.wf = call float @air.convert.f.f32.s.i32(i32 %tl.w)
+  %tl.in1 = fcmp reassoc nsz arcp contract afn oge float %tl.x1, 0.000000e+00
+  %tl.in2 = fcmp reassoc nsz arcp contract afn olt float %tl.cxf, %tl.wf
+  %tl.in3 = fcmp reassoc nsz arcp contract afn oge float %tl.y1, 0.000000e+00
+  %tl.cx = call i32 @air.convert.s.i32.f.f32(float %tl.cxf)
+  %tl.cyq = call i32 @air.convert.s.i32.f.f32(float %tl.cyf)
+  %tl.cym = add i32 %tl.h, -1
+  %tl.cy = call i32 @air.min.s.i32(i32 %tl.cyq, i32 %tl.cym)
+  %tl.sf = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.t, float 0x4010000000000000, float 0x3FF8000000000000)
+  %tl.sq = call i32 @air.convert.s.i32.f.f32(float %tl.sf)
+  %tl.sl = call i32 @air.clamp.s.i32(i32 %tl.sq, i32 0, i32 2)
+  %tl.p0 = insertelement <2 x i32> poison, i32 %tl.cx, i64 0
+  %tl.p1 = insertelement <2 x i32> %tl.p0, i32 %tl.cy, i64 1
+  %tl.r = call { <4 x float>, i8 } @air.read_texture_2d_array.v4f32(%struct._texture_2d_array_t addrspace(1)* %sm.tiles, <2 x i32> %tl.p1, i32 %tl.sl, i32 0, i32 1)
+  %tl.a = extractvalue { <4 x float>, i8 } %tl.r, 0
+  %tl.kf = fdiv reassoc nsz arcp contract afn float 1.000000e+00, %sm.farp
+  %tl.kd = fsub reassoc nsz arcp contract afn float %sm.a2, %tl.kf
+  %tl.nk = fneg reassoc nsz arcp contract afn float %sm.hk
+  %tl.ie0 = fdiv reassoc nsz arcp contract afn float %tl.kd, %tl.nk
+  %tl.ie1 = fadd reassoc nsz arcp contract afn float %tl.ie0, 0xBFE0000000000000
+  %tl.ie = call reassoc nsz arcp contract afn float @air.fast_fmin.f32(float %tl.ie1, float %sm.max)
+  %tl.er = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.max, float 0x3E80000000000000, float 0x3EB0000000000000)
+  %tl.err = fmul reassoc nsz arcp contract afn float %sm.a2, %tl.er
+  %tl.k1 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hk, float 1.500000e+00, float %sm.a2)
+  %tl.ih = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.ie, float 1.000000e+00, float 5.000000e-01)
+  %tl.ke = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hk, float %tl.ih, float %sm.a2)
+  %tl.nerr = fneg reassoc nsz arcp contract afn float %tl.err
+  %tl.k1m = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.k1, float 0x3FEFFF2E40000000, float %tl.nerr)
+  %tl.kem = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.ke, float 0x3FEFFF2E40000000, float %tl.nerr)
+  %tl.cyg = call float @air.convert.f.f32.s.i32(i32 %tl.cy)
+  %tl.r0 = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.cyg, float 0xC050000000000000, float 0xBFF0CCCCC0000000)
+  %tl.y1r = fadd reassoc nsz arcp contract afn float %tl.y1, %tl.r0
+  %tl.yer0 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.gy, float %tl.ie, float %sm.ay)
+  %tl.yer = fadd reassoc nsz arcp contract afn float %tl.yer0, %tl.r0
+  %tl.u0 = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.y1r, float 0x3EE040BFE0000000, float %tl.k1m)
+  %tl.v0 = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.yer, float 0x3EE040BFE0000000, float %tl.kem)
+  %tl.m0 = call reassoc nsz arcp contract afn float @air.fast_fmin.f32(float %tl.u0, float %tl.v0)
+  %tl.a0 = extractelement <4 x float> %tl.a, i64 0
+  %tl.f0 = fcmp reassoc nsz arcp contract afn olt float %tl.a0, %tl.m0
+  %tl.u1 = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.y1r, float 0x3EF040BFE0000000, float %tl.k1m)
+  %tl.v1 = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.yer, float 0x3EF040BFE0000000, float %tl.kem)
+  %tl.m1 = call reassoc nsz arcp contract afn float @air.fast_fmin.f32(float %tl.u1, float %tl.v1)
+  %tl.a1 = extractelement <4 x float> %tl.a, i64 1
+  %tl.f1 = fcmp reassoc nsz arcp contract afn olt float %tl.a1, %tl.m1
+  %tl.u2 = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.y1r, float 0x3F0040BFE0000000, float %tl.k1m)
+  %tl.v2 = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.yer, float 0x3F0040BFE0000000, float %tl.kem)
+  %tl.m2 = call reassoc nsz arcp contract afn float @air.fast_fmin.f32(float %tl.u2, float %tl.v2)
+  %tl.a2 = extractelement <4 x float> %tl.a, i64 2
+  %tl.f2 = fcmp reassoc nsz arcp contract afn olt float %tl.a2, %tl.m2
+  %tl.u3 = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.y1r, float 0x3F1040BFE0000000, float %tl.k1m)
+  %tl.v3 = call reassoc nsz arcp contract afn float @air.fma.f32(float %tl.yer, float 0x3F1040BFE0000000, float %tl.kem)
+  %tl.m3 = call reassoc nsz arcp contract afn float @air.fast_fmin.f32(float %tl.u3, float %tl.v3)
+  %tl.a3 = extractelement <4 x float> %tl.a, i64 3
+  %tl.f3 = fcmp reassoc nsz arcp contract afn olt float %tl.a3, %tl.m3
+  %tl.f01 = or i1 %tl.f0, %tl.f1
+  %tl.f23 = or i1 %tl.f2, %tl.f3
+  %tl.f = or i1 %tl.f01, %tl.f23
+  %tl.nn = fadd reassoc nsz arcp contract afn float %sm.a3, 1.000000e+00
+  %tl.nm = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hn, float %sm.max, float %tl.nn)
+  %tl.n1a = fcmp reassoc nsz arcp contract afn olt float %tl.nn, 0x3EE4F8B580000000
+  %tl.n1b = fcmp reassoc nsz arcp contract afn ogt float %tl.nn, 0xBEE4F8B580000000
+  %tl.n2a = fcmp reassoc nsz arcp contract afn olt float %tl.nm, 0x3EE4F8B580000000
+  %tl.n2b = fcmp reassoc nsz arcp contract afn ogt float %tl.nm, 0xBEE4F8B580000000
+  %tl.fp = fcmp reassoc nsz arcp contract afn ogt float %sm.farp, 0.000000e+00
+  %tl.mx = fcmp reassoc nsz arcp contract afn ole float %sm.max, 1.024000e+03
+  %tl.c0 = and i1 %tl.f, %tl.up
+  %tl.c1 = and i1 %tl.c0, %tl.few
+  %tl.c2 = and i1 %tl.c1, %tl.away
+  %tl.c3 = and i1 %tl.c2, %tl.narrow
+  %tl.c4 = and i1 %tl.c3, %tl.in1
+  %tl.c5 = and i1 %tl.c4, %tl.in2
+  %tl.c6 = and i1 %tl.c5, %tl.in3
+  %tl.c7 = and i1 %tl.c6, %tl.n1a
+  %tl.c8 = and i1 %tl.c7, %tl.n1b
+  %tl.c9 = and i1 %tl.c8, %tl.n2a
+  %tl.c10 = and i1 %tl.c9, %tl.n2b
+  %tl.c11 = and i1 %tl.c10, %tl.fp
+  %tl.c12 = and i1 %tl.c11, %tl.mx
+  %tl.k1p = fcmp reassoc nsz arcp contract afn ogt float %tl.k1, 0.000000e+00
+  %tl.mi = call i32 @air.convert.s.i32.f.f32(float %sm.max)
+  %tl.mf = call float @air.convert.f.f32.s.i32(i32 %tl.mi)
+  %tl.mw = fcmp reassoc nsz arcp contract afn oeq float %tl.mf, %sm.max
+  %tl.c13 = and i1 %tl.c12, %tl.k1p
+  %tl.c14 = and i1 %tl.c13, %tl.mw
+  br i1 %tl.c14, label %sm.free, label %sm.slow
+
+sm.slow:
+  %sm.2702 = load %struct._texture_2d_t addrspace(1)*, %struct._texture_2d_t addrspace(1)* addrspace(2)* %146, align 8
+  %sm.2703 = getelementptr inbounds %argument_buffer_struct, %argument_buffer_struct addrspace(2)* %10, i64 0, i32 15
+  %sm.2704 = load %struct._sampler_t addrspace(2)*, %struct._sampler_t addrspace(2)* addrspace(2)* %sm.2703, align 8
+  %sm.2705 = getelementptr inbounds %argument_buffer_struct, %argument_buffer_struct addrspace(2)* %10, i64 0, i32 17
+  %sm.2706 = load i64, i64 addrspace(2)* %sm.2705, align 8
+  %sm.2707 = trunc i64 %sm.2706 to i32
+  %sm.2708 = bitcast i32 %sm.2707 to float
+  %sm.2709 = fadd float %sm.2708, 0.000000e+00
+  %sm.thickp = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %sm.2644, i64 263, i64 2
+  %sm.thickq = bitcast i32 addrspace(2)* %sm.thickp to float addrspace(2)*
+  %sm.thick = load float, float addrspace(2)* %sm.thickq, align 4
+  %sm.zap = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %sm.2644, i64 17, i64 2
+  %sm.zaq = bitcast i32 addrspace(2)* %sm.zap to float addrspace(2)*
+  %sm.za = load float, float addrspace(2)* %sm.zaq, align 4
+  %sm.zbp = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %sm.2644, i64 17, i64 3
+  %sm.zbq = bitcast i32 addrspace(2)* %sm.zbp to float addrspace(2)*
+  %sm.zb = load float, float addrspace(2)* %sm.zbq, align 4
+  %sm.far = fneg reassoc nsz arcp contract afn float %sm.farp
+  %sm.d2 = extractelement <4 x float> %2586, i64 2
+  %sm.d3 = extractelement <4 x float> %2586, i64 3
+  %sm.wx = fmul reassoc nsz arcp contract afn float %sm.gx, %sm.px
+  %sm.ux = fmul reassoc nsz arcp contract afn float %sm.ax, %sm.px
+  %sm.rx1 = fsub reassoc nsz arcp contract afn float 0x3FF028F5C0000000, %sm.ux
+  %sm.rx2 = fadd reassoc nsz arcp contract afn float %sm.ux, 0x3F847AE140000000
+  %sm.fx = fcmp reassoc nsz arcp contract afn ogt float %sm.wx, 0.000000e+00
+  %sm.rx3 = select i1 %sm.fx, float %sm.rx1, float %sm.rx2
+  %sm.bx = fneg reassoc nsz arcp contract afn float %sm.wx
+  %sm.mx = select i1 %sm.fx, float %sm.wx, float %sm.bx
+  %sm.rx = fdiv reassoc nsz arcp contract afn float %sm.rx3, %sm.mx
+  %sm.wy = fmul reassoc nsz arcp contract afn float %sm.gy, %sm.py
+  %sm.uy = fmul reassoc nsz arcp contract afn float %sm.ay, %sm.py
+  %sm.ry1 = fsub reassoc nsz arcp contract afn float 0x3FF028F5C0000000, %sm.uy
+  %sm.ry2 = fadd reassoc nsz arcp contract afn float %sm.uy, 0x3F847AE140000000
+  %sm.fy = fcmp reassoc nsz arcp contract afn ogt float %sm.wy, 0.000000e+00
+  %sm.ry3 = select i1 %sm.fy, float %sm.ry1, float %sm.ry2
+  %sm.by = fneg reassoc nsz arcp contract afn float %sm.wy
+  %sm.my = select i1 %sm.fy, float %sm.wy, float %sm.by
+  %sm.ry = fdiv reassoc nsz arcp contract afn float %sm.ry3, %sm.my
+  %sm.rl = fcmp reassoc nsz arcp contract afn olt float %sm.rx, %sm.ry
+  %sm.r = select i1 %sm.rl, float %sm.rx, float %sm.ry
+  %sm.still = fcmp reassoc nsz arcp contract afn oeq float %sm.s, 0.000000e+00
+  %sm.room = select i1 %sm.still, float 1.000000e+00, float %sm.r
+  %sm.less1 = fcmp reassoc nsz arcp contract afn olt float %sm.room, %sm.max
+  %sm.less2 = fcmp reassoc nsz arcp contract afn ogt float %sm.room, 0.000000e+00
+  %sm.less = and i1 %sm.less1, %sm.less2
+  %sm.lim = select i1 %sm.less, float %sm.room, float %sm.max
+  %sm.ol = fcmp reassoc nsz arcp contract afn olt <2 x float> %126, zeroinitializer
+  %sm.oh = fcmp reassoc nsz arcp contract afn ogt <2 x float> %126, <float 1.000000e+00, float 1.000000e+00>
+  %sm.oo = or <2 x i1> %sm.ol, %sm.oh
+  %sm.o0 = extractelement <2 x i1> %sm.oo, i64 0
+  %sm.o1 = extractelement <2 x i1> %sm.oo, i64 1
+  %sm.out = or i1 %sm.o0, %sm.o1
+  %sm.end = select i1 %sm.out, float 0.000000e+00, float %sm.lim
+  br label %sm.loop
+
+sm.loop:
+  %sm.i = phi i32 [ 0, %sm.slow ], [ %sm.i4, %sm.next ]
+  %sm.x0 = phi float [ %sm.ax, %sm.slow ], [ %sm.x4, %sm.next ]
+  %sm.y0 = phi float [ %sm.ay, %sm.slow ], [ %sm.y4, %sm.next ]
+  %sm.k0 = phi float [ %sm.a2, %sm.slow ], [ %sm.k4, %sm.next ]
+  %sm.n0 = phi float [ %sm.a3, %sm.slow ], [ %sm.n4, %sm.next ]
+  %sm.z0 = phi float [ %sm.zs, %sm.slow ], [ %sm.z4, %sm.next ]
+  %sm.fi = call float @air.convert.f.f32.s.i32(i32 %sm.i)
+  %sm.go = fcmp reassoc nsz arcp contract afn ult float %sm.fi, %sm.end
+  br i1 %sm.go, label %sm.look, label %sm.gone
+
+sm.look:
+  %sm.x1 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.dx, float %sm.s, float %sm.x0)
+  %sm.y1 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.dy, float %sm.s, float %sm.y0)
+  %sm.k1 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.d2, float %sm.s, float %sm.k0)
+  %sm.n1 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.d3, float %sm.s, float %sm.n0)
+  %sm.n1h = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hn, float 5.000000e-01, float %sm.n1)
+  %sm.k1h = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hk, float 5.000000e-01, float %sm.k1)
+  %sm.z1 = fdiv reassoc nsz arcp contract afn float %sm.n1h, %sm.k1h
+  %sm.ux1 = fmul reassoc nsz arcp contract afn float %sm.x1, %sm.px
+  %sm.uy1 = fmul reassoc nsz arcp contract afn float %sm.y1, %sm.py
+  %sm.uv1a = insertelement <2 x float> poison, float %sm.ux1, i64 0
+  %sm.uv1 = insertelement <2 x float> %sm.uv1a, float %sm.uy1, i64 1
+  %sm.x2 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.dx, float %sm.s, float %sm.x1)
+  %sm.y2 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.dy, float %sm.s, float %sm.y1)
+  %sm.k2 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.d2, float %sm.s, float %sm.k1)
+  %sm.n2 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.d3, float %sm.s, float %sm.n1)
+  %sm.n2h = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hn, float 5.000000e-01, float %sm.n2)
+  %sm.k2h = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hk, float 5.000000e-01, float %sm.k2)
+  %sm.z2 = fdiv reassoc nsz arcp contract afn float %sm.n2h, %sm.k2h
+  %sm.ux2 = fmul reassoc nsz arcp contract afn float %sm.x2, %sm.px
+  %sm.uy2 = fmul reassoc nsz arcp contract afn float %sm.y2, %sm.py
+  %sm.uv2a = insertelement <2 x float> poison, float %sm.ux2, i64 0
+  %sm.uv2 = insertelement <2 x float> %sm.uv2a, float %sm.uy2, i64 1
+  %sm.x3 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.dx, float %sm.s, float %sm.x2)
+  %sm.y3 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.dy, float %sm.s, float %sm.y2)
+  %sm.k3 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.d2, float %sm.s, float %sm.k2)
+  %sm.n3 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.d3, float %sm.s, float %sm.n2)
+  %sm.n3h = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hn, float 5.000000e-01, float %sm.n3)
+  %sm.k3h = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hk, float 5.000000e-01, float %sm.k3)
+  %sm.z3 = fdiv reassoc nsz arcp contract afn float %sm.n3h, %sm.k3h
+  %sm.ux3 = fmul reassoc nsz arcp contract afn float %sm.x3, %sm.px
+  %sm.uy3 = fmul reassoc nsz arcp contract afn float %sm.y3, %sm.py
+  %sm.uv3a = insertelement <2 x float> poison, float %sm.ux3, i64 0
+  %sm.uv3 = insertelement <2 x float> %sm.uv3a, float %sm.uy3, i64 1
+  %sm.x4 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.dx, float %sm.s, float %sm.x3)
+  %sm.y4 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.dy, float %sm.s, float %sm.y3)
+  %sm.k4 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.d2, float %sm.s, float %sm.k3)
+  %sm.n4 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.d3, float %sm.s, float %sm.n3)
+  %sm.n4h = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hn, float 5.000000e-01, float %sm.n4)
+  %sm.k4h = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.hk, float 5.000000e-01, float %sm.k4)
+  %sm.z4 = fdiv reassoc nsz arcp contract afn float %sm.n4h, %sm.k4h
+  %sm.ux4 = fmul reassoc nsz arcp contract afn float %sm.x4, %sm.px
+  %sm.uy4 = fmul reassoc nsz arcp contract afn float %sm.y4, %sm.py
+  %sm.uv4a = insertelement <2 x float> poison, float %sm.ux4, i64 0
+  %sm.uv4 = insertelement <2 x float> %sm.uv4a, float %sm.uy4, i64 1
+  %sm.t1a = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %sm.2702, %struct._sampler_t addrspace(2)* %sm.2704, <2 x float> %sm.uv1, i1 true, <2 x i32> zeroinitializer, i1 true, float %sm.2709, float 0.000000e+00, i32 0)
+  %sm.t1b = extractvalue { <4 x float>, i8 } %sm.t1a, 0
+  %sm.t1 = extractelement <4 x float> %sm.t1b, i64 0
+  %sm.t2a = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %sm.2702, %struct._sampler_t addrspace(2)* %sm.2704, <2 x float> %sm.uv2, i1 true, <2 x i32> zeroinitializer, i1 true, float %sm.2709, float 0.000000e+00, i32 0)
+  %sm.t2b = extractvalue { <4 x float>, i8 } %sm.t2a, 0
+  %sm.t2 = extractelement <4 x float> %sm.t2b, i64 0
+  %sm.t3a = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %sm.2702, %struct._sampler_t addrspace(2)* %sm.2704, <2 x float> %sm.uv3, i1 true, <2 x i32> zeroinitializer, i1 true, float %sm.2709, float 0.000000e+00, i32 0)
+  %sm.t3b = extractvalue { <4 x float>, i8 } %sm.t3a, 0
+  %sm.t3 = extractelement <4 x float> %sm.t3b, i64 0
+  %sm.t4a = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %sm.2702, %struct._sampler_t addrspace(2)* %sm.2704, <2 x float> %sm.uv4, i1 true, <2 x i32> zeroinitializer, i1 true, float %sm.2709, float 0.000000e+00, i32 0)
+  %sm.t4b = extractvalue { <4 x float>, i8 } %sm.t4a, 0
+  %sm.t4 = extractelement <4 x float> %sm.t4b, i64 0
+  %sm.v1 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.za, float %sm.t1, float %sm.zb)
+  %sm.w1 = fdiv reassoc nsz arcp contract afn float -1.000000e+00, %sm.v1
+  %sm.l1 = fcmp reassoc nsz arcp contract afn olt float %sm.z1, %sm.z0
+  %sm.lo1 = select i1 %sm.l1, float %sm.z1, float %sm.z0
+  %sm.hi1 = select i1 %sm.l1, float %sm.z0, float %sm.z1
+  %sm.b1 = fsub reassoc nsz arcp contract afn float %sm.w1, %sm.thick
+  %sm.c1 = fcmp reassoc nsz arcp contract afn olt float %sm.b1, %sm.hi1
+  %sm.e1a = fcmp reassoc nsz arcp contract afn olt float %sm.lo1, %sm.w1
+  %sm.e1b = and i1 %sm.e1a, %sm.c1
+  %sm.e1c = fcmp reassoc nsz arcp contract afn olt float %sm.z1, %sm.far
+  %sm.e1 = or i1 %sm.e1b, %sm.e1c
+  %sm.v2 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.za, float %sm.t2, float %sm.zb)
+  %sm.w2 = fdiv reassoc nsz arcp contract afn float -1.000000e+00, %sm.v2
+  %sm.l2 = fcmp reassoc nsz arcp contract afn olt float %sm.z2, %sm.z1
+  %sm.lo2 = select i1 %sm.l2, float %sm.z2, float %sm.z1
+  %sm.hi2 = select i1 %sm.l2, float %sm.z1, float %sm.z2
+  %sm.b2 = fsub reassoc nsz arcp contract afn float %sm.w2, %sm.thick
+  %sm.c2 = fcmp reassoc nsz arcp contract afn olt float %sm.b2, %sm.hi2
+  %sm.e2a = fcmp reassoc nsz arcp contract afn olt float %sm.lo2, %sm.w2
+  %sm.e2b = and i1 %sm.e2a, %sm.c2
+  %sm.e2c = fcmp reassoc nsz arcp contract afn olt float %sm.z2, %sm.far
+  %sm.e2 = or i1 %sm.e2b, %sm.e2c
+  %sm.v3 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.za, float %sm.t3, float %sm.zb)
+  %sm.w3 = fdiv reassoc nsz arcp contract afn float -1.000000e+00, %sm.v3
+  %sm.l3 = fcmp reassoc nsz arcp contract afn olt float %sm.z3, %sm.z2
+  %sm.lo3 = select i1 %sm.l3, float %sm.z3, float %sm.z2
+  %sm.hi3 = select i1 %sm.l3, float %sm.z2, float %sm.z3
+  %sm.b3 = fsub reassoc nsz arcp contract afn float %sm.w3, %sm.thick
+  %sm.c3 = fcmp reassoc nsz arcp contract afn olt float %sm.b3, %sm.hi3
+  %sm.e3a = fcmp reassoc nsz arcp contract afn olt float %sm.lo3, %sm.w3
+  %sm.e3b = and i1 %sm.e3a, %sm.c3
+  %sm.e3c = fcmp reassoc nsz arcp contract afn olt float %sm.z3, %sm.far
+  %sm.e3 = or i1 %sm.e3b, %sm.e3c
+  %sm.v4 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sm.za, float %sm.t4, float %sm.zb)
+  %sm.w4 = fdiv reassoc nsz arcp contract afn float -1.000000e+00, %sm.v4
+  %sm.l4 = fcmp reassoc nsz arcp contract afn olt float %sm.z4, %sm.z3
+  %sm.lo4 = select i1 %sm.l4, float %sm.z4, float %sm.z3
+  %sm.hi4 = select i1 %sm.l4, float %sm.z3, float %sm.z4
+  %sm.b4 = fsub reassoc nsz arcp contract afn float %sm.w4, %sm.thick
+  %sm.c4 = fcmp reassoc nsz arcp contract afn olt float %sm.b4, %sm.hi4
+  %sm.e4a = fcmp reassoc nsz arcp contract afn olt float %sm.lo4, %sm.w4
+  %sm.e4b = and i1 %sm.e4a, %sm.c4
+  %sm.e4c = fcmp reassoc nsz arcp contract afn olt float %sm.z4, %sm.far
+  %sm.e4 = or i1 %sm.e4b, %sm.e4c
+  %sm.any2 = or i1 %sm.e1, %sm.e2
+  %sm.any3 = or i1 %sm.any2, %sm.e3
+  %sm.any4 = or i1 %sm.any3, %sm.e4
+  br i1 %sm.any4, label %sm.found, label %sm.next
+
+sm.next:
+  %sm.i4 = add i32 %sm.i, 4
+  br label %sm.loop
+
+sm.found:
+  %sm.xf3 = select i1 %sm.e3, float %sm.x2, float %sm.x3
+  %sm.xf2 = select i1 %sm.e2, float %sm.x1, float %sm.xf3
+  %sm.xf1 = select i1 %sm.e1, float %sm.x0, float %sm.xf2
+  %sm.yf3 = select i1 %sm.e3, float %sm.y2, float %sm.y3
+  %sm.yf2 = select i1 %sm.e2, float %sm.y1, float %sm.yf3
+  %sm.yf1 = select i1 %sm.e1, float %sm.y0, float %sm.yf2
+  %sm.kf3 = select i1 %sm.e3, float %sm.k2, float %sm.k3
+  %sm.kf2 = select i1 %sm.e2, float %sm.k1, float %sm.kf3
+  %sm.kf1 = select i1 %sm.e1, float %sm.k0, float %sm.kf2
+  %sm.nf3 = select i1 %sm.e3, float %sm.n2, float %sm.n3
+  %sm.nf2 = select i1 %sm.e2, float %sm.n1, float %sm.nf3
+  %sm.nf1 = select i1 %sm.e1, float %sm.n0, float %sm.nf2
+  %sm.zf3 = select i1 %sm.e3, float %sm.z2, float %sm.z3
+  %sm.zf2 = select i1 %sm.e2, float %sm.z1, float %sm.zf3
+  %sm.zf1 = select i1 %sm.e1, float %sm.z0, float %sm.zf2
+  %sm.if3 = select i1 %sm.e3, i32 2, i32 3
+  %sm.if2 = select i1 %sm.e2, i32 1, i32 %sm.if3
+  %sm.if1 = select i1 %sm.e1, i32 0, i32 %sm.if2
+  %sm.if = add i32 %sm.i, %sm.if1
+  br label %sm.on
+
+sm.gone:
+  br label %sm.on
+
+sm.free:
+  br label %sm.on
+
+sm.on:
+  %sm.io = phi i32 [ %sm.if, %sm.found ], [ 2147483647, %sm.gone ], [ 2147483647, %sm.free ]
+  %sm.xo = phi float [ %sm.xf1, %sm.found ], [ %sm.x0, %sm.gone ], [ %sm.ax, %sm.free ]
+  %sm.yo = phi float [ %sm.yf1, %sm.found ], [ %sm.y0, %sm.gone ], [ %sm.ay, %sm.free ]
+  %sm.ko = phi float [ %sm.kf1, %sm.found ], [ %sm.k0, %sm.gone ], [ %sm.a2, %sm.free ]
+  %sm.no = phi float [ %sm.nf1, %sm.found ], [ %sm.n0, %sm.gone ], [ %sm.a3, %sm.free ]
+  %sm.zo = phi float [ %sm.zf1, %sm.found ], [ %sm.z0, %sm.gone ], [ %sm.zs, %sm.free ]
+  %sm.at0 = icmp eq i32 %sm.io, 0
+  %sm.uxo = fmul reassoc nsz arcp contract afn float %sm.xo, %sm.px
+  %sm.uyo = fmul reassoc nsz arcp contract afn float %sm.yo, %sm.py
+  %sm.uxi = bitcast float %sm.uxo to i32
+  %sm.uyi = bitcast float %sm.uyo to i32
+  %sm.lasty = select i1 %sm.at0, i32 %2642, i32 %sm.uyi
+  %sm.lastx = select i1 %sm.at0, i32 %2641, i32 %sm.uxi
+  %sm.p0 = select i1 %sm.plain, float %sm.xo, float %sm.yo
+  %sm.p1 = select i1 %sm.plain, float %sm.yo, float %sm.xo
+  %sm.p0i = bitcast float %sm.p0 to i32
+  %sm.p1i = bitcast float %sm.p1 to i32
+  %sm.p2i = bitcast float %sm.ko to i32
+  %sm.p3i = bitcast float %sm.no to i32
+  %sm.zi = bitcast float %sm.zo to i32
+  br label %loop_entrance
+
+loop_entrance:
+  %.sroa.4952.0 = phi i32 [ %sm.lasty, %sm.on ], [ %2730, %end_if48 ]
+  %.sroa.4949.0 = phi i32 [ %sm.lastx, %sm.on ], [ %2731, %end_if48 ]
+  %.sroa.4942.0 = phi i32 [ %sm.zi, %sm.on ], [ %2679, %end_if48 ]
+  %.sroa.4706.0 = phi i32 [ %sm.p3i, %sm.on ], [ %2670, %end_if48 ]
+  %.sroa.4657.0 = phi i32 [ %sm.p2i, %sm.on ], [ %2669, %end_if48 ]
+  %.sroa.4591.0 = phi i32 [ %sm.p1i, %sm.on ], [ %2668, %end_if48 ]
+  %.sroa.4523.0 = phi i32 [ %sm.p0i, %sm.on ], [ %2667, %end_if48 ]
+  %.sroa.2221.1 = phi i32 [ %sm.io, %sm.on ], [ %2732, %end_if48 ]
+>>>>>>>
+<<<<<<<
+define <{ <4 x float> }> @ps_8f97b5ba_09294cb027c6533290aba4a0ddbac736ab3dd05e(<4 x float> %0, <4 x float> %1, <4 x float> %2, <4 x float> %3, <4 x float> %4, <4 x float> %5, <4 x float> %6, <4 x float> %7, <4 x float> %8, <4 x float> %9, %argument_buffer_struct addrspace(2)* %10, %argument_buffer_struct.0 addrspace(2)* %11) local_unnamed_addr {
+=======
+%struct._texture_2d_array_t = type opaque
+
+declare { <4 x float>, i8 } @air.read_texture_2d_array.v4f32(%struct._texture_2d_array_t addrspace(1)* nocapture readonly, <2 x i32>, i32, i32, i32) local_unnamed_addr argmemonly mustprogress nofree nounwind readonly willreturn
+
+declare i32 @air.get_width_texture_2d_array(%struct._texture_2d_array_t addrspace(1)* nocapture readonly, i32) local_unnamed_addr argmemonly mustprogress nofree nounwind readonly willreturn
+
+declare i32 @air.get_height_texture_2d_array(%struct._texture_2d_array_t addrspace(1)* nocapture readonly, i32) local_unnamed_addr argmemonly mustprogress nofree nounwind readonly willreturn
+
+declare i32 @air.min.s.i32(i32, i32) local_unnamed_addr mustprogress nofree nosync nounwind readnone willreturn
+
+declare i32 @air.clamp.s.i32(i32, i32, i32) local_unnamed_addr mustprogress nofree nosync nounwind readnone willreturn
+
+define <{ <4 x float> }> @ps_8f97b5ba_09294cb027c6533290aba4a0ddbac736ab3dd05e(<4 x float> %0, <4 x float> %1, <4 x float> %2, <4 x float> %3, <4 x float> %4, <4 x float> %5, <4 x float> %6, <4 x float> %7, <4 x float> %8, <4 x float> %9, %argument_buffer_struct addrspace(2)* %10, %argument_buffer_struct.0 addrspace(2)* %11, %struct._texture_2d_array_t addrspace(1)* nocapture readonly %sm.tiles) local_unnamed_addr {
+>>>>>>>
+<<<<<<<
+!11 = !{<{ <4 x float> }> (<4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, %argument_buffer_struct addrspace(2)*, %argument_buffer_struct.0 addrspace(2)*)* @ps_8f97b5ba_09294cb027c6533290aba4a0ddbac736ab3dd05e, !12, !14}
+=======
+!11 = !{<{ <4 x float> }> (<4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, <4 x float>, %argument_buffer_struct addrspace(2)*, %argument_buffer_struct.0 addrspace(2)*, %struct._texture_2d_array_t addrspace(1)*)* @ps_8f97b5ba_09294cb027c6533290aba4a0ddbac736ab3dd05e, !12, !14}
+>>>>>>>
+<<<<<<<
+!14 = !{!15, !16, !17, !18, !19, !20, !21, !22, !23, !24, !25, !89}
+=======
+!14 = !{!15, !16, !17, !18, !19, !20, !21, !22, !23, !24, !25, !89, !9000}
+!9000 = !{i32 12, !"air.texture", !"air.location_index", i32 0, i32 1, !"air.read", !"air.arg_type_name", !"texture2d_array<float, read>", !"air.arg_name", !"tiles"}
+>>>>>>>
+<<<<<<<
+  %1224 = fmul reassoc nsz arcp contract afn float %1223, %1222
+=======
+  %1224 = fmul reassoc nsz arcp contract afn float %1223, %1222
+  %sh.none = fcmp reassoc nsz arcp contract afn oeq float %1224, 0.000000e+00
+  br i1 %sh.none, label %sh.short1, label %sh.near1
+
+sh.short1:
+  %sh.c1352 = extractelement <2 x float> %1177, i64 0
+  %sh.c1353 = fmul reassoc nsz arcp contract afn float %sh.c1352, %1181
+  %sh.c1364 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sh.c1353, float %1185, float %1198)
+  %sh.c1379 = extractelement <2 x float> %1177, i64 1
+  %sh.c1448 = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %1193, i64 34, i64 0
+  %sh.c1449 = bitcast i32 addrspace(2)* %sh.c1448 to float addrspace(2)*
+  %sh.c1450 = load float, float addrspace(2)* %sh.c1449, align 4
+  %sh.c1451 = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %1193, i64 33, i64 3
+  %sh.c1452 = bitcast i32 addrspace(2)* %sh.c1451 to float addrspace(2)*
+  %sh.c1453 = load float, float addrspace(2)* %sh.c1452, align 4
+  %sh.c1454 = fneg reassoc nsz arcp contract afn float %92
+  %sh.c1455 = fmul reassoc nsz arcp contract afn float %sh.c1450, %sh.c1454
+  %sh.c1456 = call reassoc nsz arcp contract afn float @air.fma.f32(float %92, float %sh.c1453, float %sh.c1455)
+  %sh.c1457 = fneg reassoc nsz arcp contract afn float %92
+  %sh.c1458 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sh.c1457, float %sh.c1450, float %sh.c1364)
+  %sh.c1459 = fdiv reassoc nsz arcp contract afn float %sh.c1458, %sh.c1456
+  %sh.c1460 = call reassoc nsz arcp contract afn float @air.fast_saturate.f32(float %sh.c1459)
+  %sh.c1461 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sh.c1460, float -2.000000e+00, float 3.000000e+00)
+  %sh.c1462 = fmul reassoc nsz arcp contract afn float %sh.c1460, %sh.c1460
+  %sh.c1463 = fmul reassoc nsz arcp contract afn float %sh.c1462, %sh.c1461
+  %sh.c1464 = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %1193, i64 34, i64 1
+  %sh.c1465 = bitcast i32 addrspace(2)* %sh.c1464 to float addrspace(2)*
+  %sh.c1466 = load float, float addrspace(2)* %sh.c1465, align 4
+  %sh.c1467 = fmul reassoc nsz arcp contract afn float %sh.c1463, %sh.c1466
+  %sh.c1475 = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %1150, i64 286
+  %sh.c1476 = load <4 x i32>, <4 x i32> addrspace(2)* %sh.c1475, align 16
+  %sh.c1477 = shufflevector <4 x i32> %sh.c1476, <4 x i32> poison, <2 x i32> <i32 0, i32 2>
+  %sh.c1478 = bitcast <2 x i32> %sh.c1477 to <2 x float>
+  %sh.c1479 = fsub reassoc nsz arcp contract afn <2 x float> %1149, %sh.c1478
+  %sh.c1480 = fdiv reassoc nsz arcp contract afn <2 x float> %sh.c1479, %58
+  %sh.c1481 = fadd reassoc nsz arcp contract afn <2 x float> %sh.c1480, <float 5.000000e-01, float 5.000000e-01>
+  %sh.c1482 = fsub reassoc nsz arcp contract afn <2 x float> <float 1.000000e+00, float 1.000000e+00>, %sh.c1481
+  %sh.c1483 = call reassoc nsz arcp contract afn <2 x float> @air.fast_fmin.v2f32(<2 x float> %sh.c1481, <2 x float> %sh.c1482)
+  %sh.c1484 = extractelement <2 x float> %sh.c1483, i64 1
+  %sh.c1485 = extractelement <2 x float> %sh.c1483, i64 0
+  %sh.c1486 = call reassoc nsz arcp contract afn float @air.fast_fmin.f32(float %sh.c1484, float %sh.c1485)
+  %sh.c1487 = fmul reassoc nsz arcp contract afn float %sh.c1486, 2.000000e+01
+  %sh.c1488 = call reassoc nsz arcp contract afn float @air.fast_saturate.f32(float %sh.c1487)
+  %sh.c1489 = load %struct._texture_2d_t addrspace(1)*, %struct._texture_2d_t addrspace(1)* addrspace(2)* %68, align 8
+  %sh.c1490 = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %sh.c1489, %struct._sampler_t addrspace(2)* %1167, <2 x float> %sh.c1481, i1 true, <2 x i32> zeroinitializer, i1 true, float %1171, float 0.000000e+00, i32 0)
+  %sh.c1491 = extractvalue { <4 x float>, i8 } %sh.c1490, 0
+  %sh.c1492 = extractelement <4 x float> %sh.c1491, i64 1
+  %sh.c1493 = fadd reassoc nsz arcp contract afn float %sh.c1492, 4.000000e+00
+  %sh.c1494 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sh.c1488, float %sh.c1493, float -4.000000e+00)
+  %sh.c1495 = call reassoc nsz arcp contract afn float @air.fast_fmin.f32(float %sh.c1494, float 0.000000e+00)
+  %sh.c1497 = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %1150, i64 167, i64 0
+  %sh.c1498 = bitcast i32 addrspace(2)* %sh.c1497 to float addrspace(2)*
+  %sh.c1499 = load float, float addrspace(2)* %sh.c1498, align 4
+  %sh.c1501 = fmul reassoc nsz arcp contract afn float %sh.c1499, 0x40314FF580000000
+  %sh.c1502 = call reassoc nsz arcp contract afn float @air.fast_exp2.f32(float %sh.c1501)
+  %sh.c1503 = fmul reassoc nsz arcp contract afn float %sh.c1495, 0x40314FF580000000
+  %sh.c1504 = call reassoc nsz arcp contract afn float @air.fast_exp2.f32(float %sh.c1503)
+  %sh.c1505 = fadd reassoc nsz arcp contract afn float %sh.c1502, %sh.c1504
+  %sh.c1506 = call reassoc nsz arcp contract afn float @air.fast_log2.f32(float %sh.c1505)
+  %sh.c1507 = fneg reassoc nsz arcp contract afn float %sh.c1499
+  %sh.c1508 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sh.c1506, float 0x3FAD930400000000, float %sh.c1507)
+  %sh.c1509 = fneg reassoc nsz arcp contract afn float %sh.c1379
+  %sh.c1510 = fmul reassoc nsz arcp contract afn float %sh.c1467, %sh.c1509
+  %sh.c1511 = call reassoc nsz arcp contract afn float @air.fma.f32(float %sh.c1379, float %sh.c1508, float %sh.c1510)
+  br label %sh.on1
+
+sh.near1:
+>>>>>>>
+<<<<<<<
+  %1511 = call reassoc nsz arcp contract afn float @air.fma.f32(float %1379, float %1508, float %1510)
+=======
+  %1511 = call reassoc nsz arcp contract afn float @air.fma.f32(float %1379, float %1508, float %1510)
+  br label %sh.on1
+
+sh.on1:
+  %sh.p1331 = phi <2 x float> [ zeroinitializer, %sh.short1 ], [ %1331, %sh.near1 ]
+  %sh.p1333 = phi <2 x float> [ zeroinitializer, %sh.short1 ], [ %1333, %sh.near1 ]
+  %sh.p1511 = phi float [ %sh.c1511, %sh.short1 ], [ %1511, %sh.near1 ]
+  %sh.l1497 = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %1150, i64 167, i64 0
+  %sh.l1498 = bitcast i32 addrspace(2)* %sh.l1497 to float addrspace(2)*
+  %sh.l1499 = load float, float addrspace(2)* %sh.l1498, align 4
+>>>>>>>
+<<<<<<<
+  %1512 = fadd reassoc nsz arcp contract afn float %1511, %1499
+=======
+  %1512 = fadd reassoc nsz arcp contract afn float %sh.p1511, %sh.l1499
+>>>>>>>
+<<<<<<<
+  %1522 = fsub reassoc nsz arcp contract afn float %1511, %1517
+=======
+  %1522 = fsub reassoc nsz arcp contract afn float %sh.p1511, %1517
+>>>>>>>
+<<<<<<<
+  %1548 = phi float [ %1979, %if_true21 ], [ %spec.select3745, %end_if13 ]
+=======
+  %1548 = phi float [ %1979, %if_true21 ], [ %spec.select3745, %sh.on1 ]
+>>>>>>>
+<<<<<<<
+  %1760 = fneg reassoc nsz arcp contract afn <2 x float> %1333
+=======
+  %1760 = fneg reassoc nsz arcp contract afn <2 x float> %sh.p1333
+>>>>>>>
+<<<<<<<
+  %1761 = fmul reassoc nsz arcp contract afn <2 x float> %1331, %1760
+=======
+  %1761 = fmul reassoc nsz arcp contract afn <2 x float> %sh.p1331, %1760
+>>>>>>>

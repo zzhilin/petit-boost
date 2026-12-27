@@ -1,0 +1,39 @@
+; patches ps_911d9a29_99e49795ad7649086e51fcf2726a05df42cc17d3
+<<<<<<<
+  br i1 %502, label %if_true17, label %end_if9
+
+end_if9:                                          ; preds = %if_true17, %end_loop
+  %.sroa.1766.1 = phi i32 [ %723, %if_true17 ], [ %.sroa.1766.0, %end_loop ]
+=======
+  br i1 %493, label %sh.found, label %end_if10
+
+sh.found:                                         ; preds = %end_loop
+  br i1 %502, label %if_true17, label %end_if9
+
+end_if9:                                          ; preds = %if_true17, %sh.found
+  %.sroa.1766.1 = phi i32 [ %723, %if_true17 ], [ %.sroa.1766.0, %sh.found ]
+>>>>>>>
+<<<<<<<
+  %.sroa.1766.2 = phi i32 [ %600, %end_loop16 ], [ %.sroa.1766.1, %end_if9 ]
+=======
+  %.sroa.1766.2 = phi i32 [ %600, %end_loop16 ], [ %.sroa.1766.1, %end_if9 ], [ 1065353216, %end_loop ]
+>>>>>>>
+<<<<<<<
+  br i1 %1288, label %if_true46, label %end_if38
+
+end_if38:                                         ; preds = %if_true46, %end_loop37
+  %.sroa.1976.3 = phi i32 [ %1509, %if_true46 ], [ %.sroa.1976.2, %end_loop37 ]
+=======
+  br i1 %1279, label %sh.found2, label %end_if39
+
+sh.found2:                                        ; preds = %end_loop37
+  br i1 %1288, label %if_true46, label %end_if38
+
+end_if38:                                         ; preds = %if_true46, %sh.found2
+  %.sroa.1976.3 = phi i32 [ %1509, %if_true46 ], [ %.sroa.1976.2, %sh.found2 ]
+>>>>>>>
+<<<<<<<
+  %.sroa.1976.4 = phi i32 [ %1386, %end_loop45 ], [ %.sroa.1976.3, %end_if38 ]
+=======
+  %.sroa.1976.4 = phi i32 [ %1386, %end_loop45 ], [ %.sroa.1976.3, %end_if38 ], [ 1065353216, %end_loop37 ]
+>>>>>>>

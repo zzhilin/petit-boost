@@ -1,0 +1,35 @@
+; patches ps_9bf1a241_4b4b89ac1d4568875f28f5b50d2bc1041a43714a
+; Puts the sharp picture and its two blurred copies (near, far) together. The original always reads all three.
+; Here a pixel reads a blurred copy only if some of it is wanted there: %51 far, %48 near. Its colour is not used otherwise.
+<<<<<<<
+  %62 = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %61, %struct._sampler_t addrspace(2)* %7, <2 x float> %13, i1 true, <2 x i32> zeroinitializer, i1 true, float %14, float 0.000000e+00, i32 0)
+  %63 = extractvalue { <4 x float>, i8 } %62, 0
+=======
+  br i1 %51, label %swap.far, label %swap.notfar
+
+swap.far:
+  %swap.a = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %61, %struct._sampler_t addrspace(2)* %7, <2 x float> %13, i1 true, <2 x i32> zeroinitializer, i1 true, float %14, float 0.000000e+00, i32 0)
+  %swap.b = extractvalue { <4 x float>, i8 } %swap.a, 0
+  %swap.c = shufflevector <4 x float> %swap.b, <4 x float> poison, <3 x i32> <i32 0, i32 1, i32 2>
+  br label %swap.notfar
+
+swap.notfar:
+  %62 = phi <3 x float> [ zeroinitializer, %entry ], [ %swap.c, %swap.far ]
+  %63 = shufflevector <3 x float> %62, <3 x float> poison, <4 x i32> <i32 0, i32 1, i32 2, i32 undef>
+>>>>>>>
+<<<<<<<
+  %73 = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %72, %struct._sampler_t addrspace(2)* %7, <2 x float> %13, i1 true, <2 x i32> zeroinitializer, i1 true, float %14, float 0.000000e+00, i32 0)
+  %74 = extractvalue { <4 x float>, i8 } %73, 0
+=======
+  br i1 %48, label %swap.near, label %swap.notnear
+
+swap.near:
+  %swap.d = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %72, %struct._sampler_t addrspace(2)* %7, <2 x float> %13, i1 true, <2 x i32> zeroinitializer, i1 true, float %14, float 0.000000e+00, i32 0)
+  %swap.e = extractvalue { <4 x float>, i8 } %swap.d, 0
+  %swap.f = shufflevector <4 x float> %swap.e, <4 x float> poison, <3 x i32> <i32 0, i32 1, i32 2>
+  br label %swap.notnear
+
+swap.notnear:
+  %73 = phi <3 x float> [ zeroinitializer, %swap.notfar ], [ %swap.f, %swap.near ]
+  %74 = shufflevector <3 x float> %73, <3 x float> poison, <4 x i32> <i32 0, i32 1, i32 2, i32 undef>
+>>>>>>>

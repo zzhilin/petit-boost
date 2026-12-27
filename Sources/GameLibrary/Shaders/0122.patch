@@ -1,0 +1,175 @@
+; patches ps_dea74896_4b4b89ac1d4568875f28f5b50d2bc1041a43714a
+; Blur of the corner shading, sideways. It reads 7 points in a row: 5 of them, 1 and 2 steps apart, are the exact centres of pixels, and only the two outermost
+; ones lie between two pixels. A plain read costs half as much as a read through the game's sampler and gives the same number at the centre of a pixel.
+; So the 5 are read plainly where these things hold: the point lies on the centre of a pixel (up to 1/1024: the sampler can tell from 1/512 on, and the points 1 and 2 steps away may lie a little further off), a step is
+; one pixel, all 5 are inside the picture, the full-size level is wanted, and the image has no other (a sampler could forbid the full-size level). Everywhere else (swap.far) they are read as before. The sums are untouched.
+<<<<<<<
+  %24 = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %14, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %25 = extractvalue { <4 x float>, i8 } %24, 0
+  %26 = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %13, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %27 = extractvalue { <4 x float>, i8 } %26, 0
+=======
+  %swap.0 = insertelement <4 x i32> <i32 poison, i32 poison, i32 poison, i32 1073741824>, i32 %7, i64 2
+  %swap.1 = bitcast <4 x i32> %swap.0 to <4 x float>
+  %swap.2 = shufflevector <4 x float> %swap.1, <4 x float> poison, <4 x i32> <i32 2, i32 3, i32 2, i32 3>
+  %swap.3 = shufflevector <4 x float> %0, <4 x float> poison, <4 x i32> <i32 0, i32 1, i32 0, i32 1>
+  %swap.4 = call reassoc nsz arcp contract afn <4 x float> @air.fma.v4f32(<4 x float> %swap.2, <4 x float> <float -2.000000e+00, float -0.000000e+00, float 2.000000e+00, float 0.000000e+00>, <4 x float> %swap.3)
+  %swap.m2u = shufflevector <4 x float> %swap.4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.p2u = shufflevector <4 x float> %swap.4, <4 x float> poison, <2 x i32> <i32 2, i32 3>
+  %swap.p1u = fadd reassoc nsz arcp contract afn <2 x float> %11, %13
+  %swap.8 = insertelement <4 x i32> %8, i32 1080033280, i64 1
+  %swap.9 = bitcast <4 x i32> %swap.8 to <4 x float>
+  %swap.10 = shufflevector <4 x float> %swap.9, <4 x float> poison, <4 x i32> <i32 0, i32 1, i32 0, i32 1>
+  %swap.11 = call reassoc nsz arcp contract afn <4 x float> @air.fma.v4f32(<4 x float> %swap.10, <4 x float> <float -3.500000e+00, float -0.000000e+00, float 3.500000e+00, float 0.000000e+00>, <4 x float> %swap.3)
+  %swap.m3u = shufflevector <4 x float> %swap.11, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.p3u = shufflevector <4 x float> %swap.11, <4 x float> poison, <2 x i32> <i32 2, i32 3>
+  %swap.m3f = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %swap.m3u, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %swap.m34 = extractvalue { <4 x float>, i8 } %swap.m3f, 0
+  %swap.m3 = shufflevector <4 x float> %swap.m34, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.p3f = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %swap.p3u, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %swap.p34 = extractvalue { <4 x float>, i8 } %swap.p3f, 0
+  %swap.p3 = shufflevector <4 x float> %swap.p34, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.w = call i32 @air.get_width_texture_2d(%struct._texture_2d_t addrspace(1)* %16, i32 0)
+  %swap.h = call i32 @air.get_height_texture_2d(%struct._texture_2d_t addrspace(1)* %16, i32 0)
+  %swap.wh = insertelement <2 x i32> undef, i32 %swap.w, i64 0
+  %swap.size = insertelement <2 x i32> %swap.wh, i32 %swap.h, i64 1
+  %swap.sizef = call <2 x float> @air.convert.f.v2f32.u.v2i32(<2 x i32> %swap.size)
+  %swap.at = fmul <2 x float> %13, %swap.sizef
+  %swap.floor = call <2 x float> @air.fast_floor.v2f32(<2 x float> %swap.at)
+  %swap.part = fsub <2 x float> %swap.at, %swap.floor
+  %swap.half = fadd <2 x float> %swap.part, <float -5.000000e-01, float -5.000000e-01>
+  %swap.off = call <2 x float> @air.fast_fabs.v2f32(<2 x float> %swap.half)
+  %swap.on = fcmp olt <2 x float> %swap.off, <float 0x3F50000000000000, float 0x3F50000000000000>
+  %swap.onx = extractelement <2 x i1> %swap.on, i64 0
+  %swap.ony = extractelement <2 x i1> %swap.on, i64 1
+  %swap.step = bitcast i32 %7 to float
+  %swap.long = extractelement <2 x float> %swap.sizef, i64 0
+  %swap.one = fmul float %swap.step, %swap.long
+  %swap.same = fadd float %swap.one, -1.000000e+00
+  %swap.miss = call float @air.fast_fabs.f32(float %swap.same)
+  %swap.ok = fcmp olt float %swap.miss, 0x3F30000000000000
+  %swap.along = extractelement <2 x float> %swap.at, i64 0
+  %swap.last = fadd float %swap.long, -2.000000e+00
+  %swap.in = fcmp ogt float %swap.along, 2.000000e+00
+  %swap.out = fcmp olt float %swap.along, %swap.last
+  %swap.a = and i1 %swap.onx, %swap.ony
+  %swap.b = and i1 %swap.in, %swap.out
+  %swap.c = and i1 %swap.a, %swap.b
+  %swap.d = and i1 %swap.c, %swap.ok
+  %swap.full = fcmp ole float %23, 0.000000e+00
+  %swap.levels = call i32 @air.get_num_mip_levels_texture_2d(%struct._texture_2d_t addrspace(1)* %16)
+  %swap.only = icmp eq i32 %swap.levels, 1
+  %swap.lone = and i1 %swap.full, %swap.only
+  %swap.e = and i1 %swap.d, %swap.lone
+  br i1 %swap.e, label %swap.near, label %swap.far
+
+swap.near:
+  %swap.i = call <2 x i32> @air.convert.u.v2i32.f.v2f32(<2 x float> %swap.at)
+  %swap.m1i = add <2 x i32> %swap.i, <i32 -1, i32 0>
+  %swap.m1n = call { <4 x float>, i8 } @air.read_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, <2 x i32> %swap.m1i, i32 0, i32 1)
+  %swap.m1a4 = extractvalue { <4 x float>, i8 } %swap.m1n, 0
+  %swap.m1a = shufflevector <4 x float> %swap.m1a4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.midn = call { <4 x float>, i8 } @air.read_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, <2 x i32> %swap.i, i32 0, i32 1)
+  %swap.mida4 = extractvalue { <4 x float>, i8 } %swap.midn, 0
+  %swap.mida = shufflevector <4 x float> %swap.mida4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.p1i = add <2 x i32> %swap.i, <i32 1, i32 0>
+  %swap.p1n = call { <4 x float>, i8 } @air.read_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, <2 x i32> %swap.p1i, i32 0, i32 1)
+  %swap.p1a4 = extractvalue { <4 x float>, i8 } %swap.p1n, 0
+  %swap.p1a = shufflevector <4 x float> %swap.p1a4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.m2i = add <2 x i32> %swap.i, <i32 -2, i32 0>
+  %swap.m2n = call { <4 x float>, i8 } @air.read_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, <2 x i32> %swap.m2i, i32 0, i32 1)
+  %swap.m2a4 = extractvalue { <4 x float>, i8 } %swap.m2n, 0
+  %swap.m2a = shufflevector <4 x float> %swap.m2a4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.p2i = add <2 x i32> %swap.i, <i32 2, i32 0>
+  %swap.p2n = call { <4 x float>, i8 } @air.read_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, <2 x i32> %swap.p2i, i32 0, i32 1)
+  %swap.p2a4 = extractvalue { <4 x float>, i8 } %swap.p2n, 0
+  %swap.p2a = shufflevector <4 x float> %swap.p2a4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  br label %swap.both
+
+swap.far:
+  %swap.m1f = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %14, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %swap.m1b4 = extractvalue { <4 x float>, i8 } %swap.m1f, 0
+  %swap.m1b = shufflevector <4 x float> %swap.m1b4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.midf = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %13, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %swap.midb4 = extractvalue { <4 x float>, i8 } %swap.midf, 0
+  %swap.midb = shufflevector <4 x float> %swap.midb4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.p1f = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %swap.p1u, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %swap.p1b4 = extractvalue { <4 x float>, i8 } %swap.p1f, 0
+  %swap.p1b = shufflevector <4 x float> %swap.p1b4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.m2f = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %swap.m2u, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %swap.m2b4 = extractvalue { <4 x float>, i8 } %swap.m2f, 0
+  %swap.m2b = shufflevector <4 x float> %swap.m2b4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %swap.p2f = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %swap.p2u, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %swap.p2b4 = extractvalue { <4 x float>, i8 } %swap.p2f, 0
+  %swap.p2b = shufflevector <4 x float> %swap.p2b4, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  br label %swap.both
+
+swap.both:
+  %swap.m1 = phi <2 x float> [ %swap.m1a, %swap.near ], [ %swap.m1b, %swap.far ]
+  %swap.mid = phi <2 x float> [ %swap.mida, %swap.near ], [ %swap.midb, %swap.far ]
+  %swap.p1 = phi <2 x float> [ %swap.p1a, %swap.near ], [ %swap.p1b, %swap.far ]
+  %swap.m2 = phi <2 x float> [ %swap.m2a, %swap.near ], [ %swap.m2b, %swap.far ]
+  %swap.p2 = phi <2 x float> [ %swap.p2a, %swap.near ], [ %swap.p2b, %swap.far ]
+  %24 = add i32 0, 0
+  %25 = shufflevector <2 x float> %swap.m1, <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 undef, i32 undef>
+  %26 = add i32 0, 0
+  %27 = shufflevector <2 x float> %swap.mid, <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 undef, i32 undef>
+>>>>>>>
+<<<<<<<
+  %56 = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %55, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %57 = extractvalue { <4 x float>, i8 } %56, 0
+=======
+  %56 = add i32 0, 0
+  %57 = shufflevector <2 x float> %swap.p1, <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 undef, i32 undef>
+>>>>>>>
+<<<<<<<
+  %60 = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %59, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %61 = extractvalue { <4 x float>, i8 } %60, 0
+=======
+  %60 = add i32 0, 0
+  %61 = shufflevector <2 x float> %swap.m2, <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 undef, i32 undef>
+>>>>>>>
+<<<<<<<
+  %64 = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %63, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %65 = extractvalue { <4 x float>, i8 } %64, 0
+=======
+  %64 = add i32 0, 0
+  %65 = shufflevector <2 x float> %swap.p2, <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 undef, i32 undef>
+>>>>>>>
+<<<<<<<
+  %83 = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %82, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %84 = extractvalue { <4 x float>, i8 } %83, 0
+=======
+  %83 = add i32 0, 0
+  %84 = shufflevector <2 x float> %swap.m3, <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 undef, i32 undef>
+>>>>>>>
+<<<<<<<
+  %87 = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %16, %struct._sampler_t addrspace(2)* %18, <2 x float> %86, i1 true, <2 x i32> zeroinitializer, i1 true, float %23, float 0.000000e+00, i32 0)
+  %88 = extractvalue { <4 x float>, i8 } %87, 0
+=======
+  %87 = add i32 0, 0
+  %88 = shufflevector <2 x float> %swap.p3, <2 x float> poison, <4 x i32> <i32 0, i32 1, i32 undef, i32 undef>
+>>>>>>>
+<<<<<<<
+declare float @air.fast_exp2.f32(float) local_unnamed_addr #1
+=======
+declare float @air.fast_exp2.f32(float) local_unnamed_addr #1
+
+declare { <4 x float>, i8 } @air.read_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* nocapture readonly, <2 x i32>, i32, i32) local_unnamed_addr #0
+
+declare i32 @air.get_width_texture_2d(%struct._texture_2d_t addrspace(1)* nocapture readonly, i32) local_unnamed_addr #0
+
+declare i32 @air.get_height_texture_2d(%struct._texture_2d_t addrspace(1)* nocapture readonly, i32) local_unnamed_addr #0
+
+declare i32 @air.get_num_mip_levels_texture_2d(%struct._texture_2d_t addrspace(1)* nocapture readonly) local_unnamed_addr #0
+
+declare <2 x float> @air.convert.f.v2f32.u.v2i32(<2 x i32>) local_unnamed_addr #1
+
+declare <2 x i32> @air.convert.u.v2i32.f.v2f32(<2 x float>) local_unnamed_addr #1
+
+declare <2 x float> @air.fast_floor.v2f32(<2 x float>) local_unnamed_addr #1
+
+declare <2 x float> @air.fast_fabs.v2f32(<2 x float>) local_unnamed_addr #1
+
+declare float @air.fast_fabs.f32(float) local_unnamed_addr #1
+>>>>>>>

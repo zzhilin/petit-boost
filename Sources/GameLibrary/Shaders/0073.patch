@@ -1,0 +1,55 @@
+; patches ps_a886a432_4b4b89ac1d4568875f28f5b50d2bc1041a43714a
+; Reflections found by marching through the depth image. A ray whose last step and this step lie beyond the same edge of the picture (0.1% to spare) can stop:
+; nothing found, or something found out there, both give the colour of this place with alpha 0, as long as the two places handed in are the same.
+; And beyond 100 m the step length is exactly 0: from the second step on, every step repeats the one before, so two are enough. Same result bit for bit.
+
+<<<<<<<
+  %370 = extractelement <2 x i32> %368, i64 1
+  br label %loop_entrance
+=======
+  %370 = extractelement <2 x i32> %368, i64 1
+  %pl.sxy = shufflevector <4 x float> %354, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %pl.syx = shufflevector <4 x float> %354, <4 x float> poison, <2 x i32> <i32 1, i32 0>
+  %pl.s = select <2 x i1> %.not692, <2 x float> %pl.sxy, <2 x float> %pl.syx
+  %pl.dxy = shufflevector <4 x float> %315, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %pl.dyx = shufflevector <4 x float> %315, <4 x float> poison, <2 x i32> <i32 1, i32 0>
+  %pl.d = select <2 x i1> %.not692, <2 x float> %pl.dxy, <2 x float> %pl.dyx
+  %pl.sizep = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %42, i64 175
+  %pl.size4 = load <4 x i32>, <4 x i32> addrspace(2)* %pl.sizep, align 16
+  %pl.size2 = shufflevector <4 x i32> %pl.size4, <4 x i32> poison, <2 x i32> <i32 0, i32 1>
+  %pl.size = bitcast <2 x i32> %pl.size2 to <2 x float>
+  %pl.start = fmul reassoc nsz arcp contract afn <2 x float> %pl.s, %pl.size
+  %pl.way = fmul reassoc nsz arcp contract afn <2 x float> %pl.d, %pl.size
+  %pl.right = fcmp ogt <2 x float> %pl.way, zeroinitializer
+  %pl.edge = select <2 x i1> %pl.right, <2 x float> <float 0x3FF0041880000000, float 0x3FF0041880000000>, <2 x float> <float 0xBF50624DE0000000, float 0xBF50624DE0000000>
+  %pl.rest = fsub reassoc nsz arcp contract afn <2 x float> %pl.edge, %pl.start
+  %pl.count = fdiv reassoc nsz arcp contract afn <2 x float> %pl.rest, %pl.way
+  %pl.moves = fcmp one <2 x float> %pl.way, zeroinitializer
+  %pl.count2 = select <2 x i1> %pl.moves, <2 x float> %pl.count, <2 x float> <float 0x7FF0000000000000, float 0x7FF0000000000000>
+  %pl.cx = extractelement <2 x float> %pl.count2, i64 0
+  %pl.cy = extractelement <2 x float> %pl.count2, i64 1
+  %pl.less = fcmp olt float %pl.cx, %pl.cy
+  %pl.min = select i1 %pl.less, float %pl.cx, float %pl.cy
+  %pl.limit = fadd reassoc nsz arcp contract afn float %pl.min, 2.000000e+00
+  %pl.u2 = extractelement <4 x float> %1, i64 2
+  %pl.v2 = extractelement <4 x float> %1, i64 3
+  %pl.sameu = fcmp oeq float %pl.u2, %4
+  %pl.samev = fcmp oeq float %pl.v2, %6
+  %pl.same = and i1 %pl.sameu, %pl.samev
+  %pl.stepsp = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %42, i64 192, i64 3
+  %pl.stepsf = bitcast i32 addrspace(2)* %pl.stepsp to float addrspace(2)*
+  %pl.steps = load float, float addrspace(2)* %pl.stepsf, align 4
+  %pl.short = fcmp olt float %pl.limit, %pl.steps
+  %pl.use = and i1 %pl.short, %pl.same
+  %pl.last1 = select i1 %pl.use, float %pl.limit, float %pl.steps
+  %pl.still = fcmp oeq float %179, 0.000000e+00
+  %pl.more = fcmp ogt float %pl.last1, 2.000000e+00
+  %pl.twice = and i1 %pl.still, %pl.more
+  %pl.last = select i1 %pl.twice, float 2.000000e+00, float %pl.last1
+  br label %loop_entrance
+>>>>>>>
+<<<<<<<
+  %376 = fcmp reassoc nsz arcp contract afn ult float %371, %375
+=======
+  %376 = fcmp reassoc nsz arcp contract afn ult float %371, %pl.last
+>>>>>>>

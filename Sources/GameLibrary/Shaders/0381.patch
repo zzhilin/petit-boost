@@ -1,0 +1,112 @@
+; patches ps_b1371eb6_09294cb027c6533290aba4a0ddbac736ab3dd05e
+; A lit material, drawn after the rest of the picture, that walks five short steps toward the light through the depth picture (a small shadow close to where things touch).
+; The first step stays as it is. The other four, which stand inside each other in the game's text, become one block: the way of one step goes through the matrix once, the places are the
+; first one plus 1, 2, 3 and 4 times that way, and the four depths are read side by side. Which step hits does not matter, only whether one does. Everything else is the game's own text.
+; The old blocks stay without anyone leading to them; the compiler drops them.
+<<<<<<<
+  br i1 %1203, label %if_true35, label %end_if26
+=======
+  br i1 %1203, label %four_steps, label %end_if26
+
+four_steps:                                       ; preds = %if_true24
+  %s.vx = shufflevector <3 x float> %1152, <3 x float> undef, <4 x i32> <i32 0, i32 0, i32 0, i32 0>
+  %s.vy = shufflevector <3 x float> %1152, <3 x float> undef, <4 x i32> <i32 1, i32 1, i32 1, i32 1>
+  %s.vz = shufflevector <3 x float> %1152, <3 x float> undef, <4 x i32> <i32 2, i32 2, i32 2, i32 2>
+  %s.v1 = fmul <4 x float> %1161, %s.vy
+  %s.v2 = call <4 x float> @air.fma.v4f32(<4 x float> %1165, <4 x float> %s.vx, <4 x float> %s.v1)
+  %s.v3 = call <4 x float> @air.fma.v4f32(<4 x float> %1170, <4 x float> %s.vz, <4 x float> %s.v2)
+  %s1.c = call <4 x float> @air.fma.v4f32(<4 x float> %s.v3, <4 x float> <float 1.000000000e+00, float 1.000000000e+00, float 1.000000000e+00, float 1.000000000e+00>, <4 x float> %1176)
+  %s1.xyz = shufflevector <4 x float> %s1.c, <4 x float> undef, <3 x i32> <i32 0, i32 1, i32 2>
+  %s1.www = shufflevector <4 x float> %s1.c, <4 x float> undef, <3 x i32> <i32 3, i32 3, i32 3>
+  %s1.u = fdiv <3 x float> %s1.xyz, %s1.www
+  %s1.xy = shufflevector <3 x float> %s1.u, <3 x float> undef, <2 x i32> <i32 0, i32 1>
+  %s1.uv = call <2 x float> @air.fma.v2f32(<2 x float> %s1.xy, <2 x float> <float 5.000000e-01, float 5.000000e-01>, <2 x float> <float 5.000000e-01, float 5.000000e-01>)
+  %s1.y = extractelement <2 x float> %s1.uv, i64 1
+  %s1.y1 = fsub float 1.000000e+00, %s1.y
+  %s1.at = insertelement <2 x float> %s1.uv, float %s1.y1, i64 1
+  %s1.r = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %442, %struct._sampler_t addrspace(2)* %446, <2 x float> %s1.at, i1 true, <2 x i32> zeroinitializer, i1 false, float %456, float %452, i32 0)
+  %s2.c = call <4 x float> @air.fma.v4f32(<4 x float> %s.v3, <4 x float> <float 2.000000000e+00, float 2.000000000e+00, float 2.000000000e+00, float 2.000000000e+00>, <4 x float> %1176)
+  %s2.xyz = shufflevector <4 x float> %s2.c, <4 x float> undef, <3 x i32> <i32 0, i32 1, i32 2>
+  %s2.www = shufflevector <4 x float> %s2.c, <4 x float> undef, <3 x i32> <i32 3, i32 3, i32 3>
+  %s2.u = fdiv <3 x float> %s2.xyz, %s2.www
+  %s2.xy = shufflevector <3 x float> %s2.u, <3 x float> undef, <2 x i32> <i32 0, i32 1>
+  %s2.uv = call <2 x float> @air.fma.v2f32(<2 x float> %s2.xy, <2 x float> <float 5.000000e-01, float 5.000000e-01>, <2 x float> <float 5.000000e-01, float 5.000000e-01>)
+  %s2.y = extractelement <2 x float> %s2.uv, i64 1
+  %s2.y1 = fsub float 1.000000e+00, %s2.y
+  %s2.at = insertelement <2 x float> %s2.uv, float %s2.y1, i64 1
+  %s2.r = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %442, %struct._sampler_t addrspace(2)* %446, <2 x float> %s2.at, i1 true, <2 x i32> zeroinitializer, i1 false, float %456, float %452, i32 0)
+  %s3.c = call <4 x float> @air.fma.v4f32(<4 x float> %s.v3, <4 x float> <float 3.000000000e+00, float 3.000000000e+00, float 3.000000000e+00, float 3.000000000e+00>, <4 x float> %1176)
+  %s3.xyz = shufflevector <4 x float> %s3.c, <4 x float> undef, <3 x i32> <i32 0, i32 1, i32 2>
+  %s3.www = shufflevector <4 x float> %s3.c, <4 x float> undef, <3 x i32> <i32 3, i32 3, i32 3>
+  %s3.u = fdiv <3 x float> %s3.xyz, %s3.www
+  %s3.xy = shufflevector <3 x float> %s3.u, <3 x float> undef, <2 x i32> <i32 0, i32 1>
+  %s3.uv = call <2 x float> @air.fma.v2f32(<2 x float> %s3.xy, <2 x float> <float 5.000000e-01, float 5.000000e-01>, <2 x float> <float 5.000000e-01, float 5.000000e-01>)
+  %s3.y = extractelement <2 x float> %s3.uv, i64 1
+  %s3.y1 = fsub float 1.000000e+00, %s3.y
+  %s3.at = insertelement <2 x float> %s3.uv, float %s3.y1, i64 1
+  %s3.r = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %442, %struct._sampler_t addrspace(2)* %446, <2 x float> %s3.at, i1 true, <2 x i32> zeroinitializer, i1 false, float %456, float %452, i32 0)
+  %s4.c = call <4 x float> @air.fma.v4f32(<4 x float> %s.v3, <4 x float> <float 4.000000000e+00, float 4.000000000e+00, float 4.000000000e+00, float 4.000000000e+00>, <4 x float> %1176)
+  %s4.xyz = shufflevector <4 x float> %s4.c, <4 x float> undef, <3 x i32> <i32 0, i32 1, i32 2>
+  %s4.www = shufflevector <4 x float> %s4.c, <4 x float> undef, <3 x i32> <i32 3, i32 3, i32 3>
+  %s4.u = fdiv <3 x float> %s4.xyz, %s4.www
+  %s4.xy = shufflevector <3 x float> %s4.u, <3 x float> undef, <2 x i32> <i32 0, i32 1>
+  %s4.uv = call <2 x float> @air.fma.v2f32(<2 x float> %s4.xy, <2 x float> <float 5.000000e-01, float 5.000000e-01>, <2 x float> <float 5.000000e-01, float 5.000000e-01>)
+  %s4.y = extractelement <2 x float> %s4.uv, i64 1
+  %s4.y1 = fsub float 1.000000e+00, %s4.y
+  %s4.at = insertelement <2 x float> %s4.uv, float %s4.y1, i64 1
+  %s4.r = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %442, %struct._sampler_t addrspace(2)* %446, <2 x float> %s4.at, i1 true, <2 x i32> zeroinitializer, i1 false, float %456, float %452, i32 0)
+  %s1.r4 = extractvalue { <4 x float>, i8 } %s1.r, 0
+  %s1.d = extractelement <4 x float> %s1.r4, i64 0
+  %s1.z = extractelement <3 x float> %s1.u, i64 2
+  %s1.a = call float @air.fma.f32(float %461, float %s1.d, float %465)
+  %s1.seen = fdiv float 1.000000e+00, %s1.a
+  %s1.b = call float @air.fma.f32(float %461, float %s1.z, float %465)
+  %s1.ray = fdiv float 1.000000e+00, %s1.b
+  %s1.far = call float @air.fma.f32(float %1200, float %1130, float %s1.seen)
+  %s1.h1 = fcmp oge float %s1.ray, %s1.seen
+  %s1.h2 = fcmp olt float %s1.ray, %s1.far
+  %s1.h = and i1 %s1.h2, %s1.h1
+  %s2.r4 = extractvalue { <4 x float>, i8 } %s2.r, 0
+  %s2.d = extractelement <4 x float> %s2.r4, i64 0
+  %s2.z = extractelement <3 x float> %s2.u, i64 2
+  %s2.a = call float @air.fma.f32(float %461, float %s2.d, float %465)
+  %s2.seen = fdiv float 1.000000e+00, %s2.a
+  %s2.b = call float @air.fma.f32(float %461, float %s2.z, float %465)
+  %s2.ray = fdiv float 1.000000e+00, %s2.b
+  %s2.far = call float @air.fma.f32(float %1200, float %1130, float %s2.seen)
+  %s2.h1 = fcmp oge float %s2.ray, %s2.seen
+  %s2.h2 = fcmp olt float %s2.ray, %s2.far
+  %s2.h = and i1 %s2.h2, %s2.h1
+  %s3.r4 = extractvalue { <4 x float>, i8 } %s3.r, 0
+  %s3.d = extractelement <4 x float> %s3.r4, i64 0
+  %s3.z = extractelement <3 x float> %s3.u, i64 2
+  %s3.a = call float @air.fma.f32(float %461, float %s3.d, float %465)
+  %s3.seen = fdiv float 1.000000e+00, %s3.a
+  %s3.b = call float @air.fma.f32(float %461, float %s3.z, float %465)
+  %s3.ray = fdiv float 1.000000e+00, %s3.b
+  %s3.far = call float @air.fma.f32(float %1200, float %1130, float %s3.seen)
+  %s3.h1 = fcmp oge float %s3.ray, %s3.seen
+  %s3.h2 = fcmp olt float %s3.ray, %s3.far
+  %s3.h = and i1 %s3.h2, %s3.h1
+  %s4.r4 = extractvalue { <4 x float>, i8 } %s4.r, 0
+  %s4.d = extractelement <4 x float> %s4.r4, i64 0
+  %s4.z = extractelement <3 x float> %s4.u, i64 2
+  %s4.a = call float @air.fma.f32(float %461, float %s4.d, float %465)
+  %s4.seen = fdiv float 1.000000e+00, %s4.a
+  %s4.b = call float @air.fma.f32(float %461, float %s4.z, float %465)
+  %s4.ray = fdiv float 1.000000e+00, %s4.b
+  %s4.far = call float @air.fma.f32(float %1200, float %1130, float %s4.seen)
+  %s4.h1 = fcmp oge float %s4.ray, %s4.seen
+  %s4.h2 = fcmp olt float %s4.ray, %s4.far
+  %s4.h = and i1 %s4.h2, %s4.h1
+  %s.or1 = or i1 %s1.h, %s2.h
+  %s.or2 = or i1 %s3.h, %s4.h
+  %s.or = or i1 %s.or1, %s.or2
+  %s.lit = select i1 %s.or, i32 0, i32 1065353216
+  br label %end_if6
+>>>>>>>
+<<<<<<<
+  %.sroa.1131.0 = phi i32 [ %1275, %if_true32 ], [ %.sroa.1131.3, %end_if30 ], [ 1065353216, %end_if4 ]
+=======
+  %.sroa.1131.0 = phi i32 [ %1275, %if_true32 ], [ %.sroa.1131.3, %end_if30 ], [ 1065353216, %end_if4 ], [ %s.lit, %four_steps ]
+>>>>>>>

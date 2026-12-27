@@ -1,0 +1,20 @@
+; patches ps_c752e18f_fa7736829a5d060f2b886d7654fa0a57b9b959da
+; A material that asks twice whether something above shelters this place from rain and snow: once for what lies on it, once for how wet it is. Each time that is the way back
+; from the round world (atan, sin, cos) and four reads of a map seen from above, and both times it is the same question. Now the first answer is kept and used again; everything else is the
+; game's own text. The second search stays in the text without anyone leading to it, the compiler drops it. (If the weather is off, neither search runs and nothing changes.)
+<<<<<<<
+  %.sroa.363.0 = phi i1 [ %1036, %end_if32 ], [ true, %if_true13 ]
+=======
+  %.sroa.363.0 = phi i1 [ %1036, %end_if32 ], [ true, %if_true13 ]
+  %s.shelter = phi float [ %.sroa.159.2, %end_if32 ], [ 0.000000e+00, %if_true13 ]
+>>>>>>>
+<<<<<<<
+  br i1 %.not1496, label %end_if22, label %if_true25
+=======
+  br label %end_if22
+>>>>>>>
+<<<<<<<
+  %.sroa.0.2 = phi float [ %phi.cast, %if_true28 ], [ 0.000000e+00, %if_true20 ], [ 0.000000e+00, %if_true25 ]
+=======
+  %.sroa.0.2 = phi float [ %phi.cast, %if_true28 ], [ %s.shelter, %if_true20 ], [ 0.000000e+00, %if_true25 ]
+>>>>>>>

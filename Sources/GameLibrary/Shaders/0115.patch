@@ -1,0 +1,42 @@
+; patches ps_5a801869_4b4b89ac1d4568875f28f5b50d2bc1041a43714a
+; Final colours. The image that says which colour table a pixel uses is read at the start, together with the picture and the glow, instead of after everything else:
+; the chip then waits for images twice instead of three times. The same reads under the same condition, the same numbers.
+
+<<<<<<<
+entry:
+  %3 = extractelement <4 x float> %0, i64 1
+=======
+entry:
+  %pl.table = getelementptr inbounds %argument_buffer_struct.0, %argument_buffer_struct.0 addrspace(2)* %2, i64 0, i32 0
+  %pl.numbers = load <4 x i32> addrspace(2)*, <4 x i32> addrspace(2)* addrspace(2)* %pl.table, align 8
+  %pl.onp = getelementptr <4 x i32>, <4 x i32> addrspace(2)* %pl.numbers, i64 197, i64 0
+  %pl.onf = bitcast i32 addrspace(2)* %pl.onp to float addrspace(2)*
+  %pl.on = load float, float addrspace(2)* %pl.onf, align 4
+  %pl.want = fcmp ogt float %pl.on, 0.000000e+00
+  br i1 %pl.want, label %pl.read, label %pl.go
+
+pl.read:                                          ; preds = %entry
+  %pl.imagep = getelementptr inbounds %argument_buffer_struct, %argument_buffer_struct addrspace(2)* %1, i64 0, i32 11
+  %pl.image = load %struct._texture_2d_t addrspace(1)*, %struct._texture_2d_t addrspace(1)* addrspace(2)* %pl.imagep, align 8
+  %pl.samplerp = getelementptr inbounds %argument_buffer_struct, %argument_buffer_struct addrspace(2)* %1, i64 0, i32 0
+  %pl.sampler = load %struct._sampler_t addrspace(2)*, %struct._sampler_t addrspace(2)* addrspace(2)* %pl.samplerp, align 8
+  %pl.levelp = getelementptr inbounds %argument_buffer_struct, %argument_buffer_struct addrspace(2)* %1, i64 0, i32 2
+  %pl.level64 = load i64, i64 addrspace(2)* %pl.levelp, align 8
+  %pl.level32 = trunc i64 %pl.level64 to i32
+  %pl.levelf = bitcast i32 %pl.level32 to float
+  %pl.level = fadd float %pl.levelf, 0.000000e+00
+  %pl.place = shufflevector <4 x float> %0, <4 x float> poison, <2 x i32> <i32 0, i32 1>
+  %pl.got = call { <4 x float>, i8 } @air.sample_texture_2d.v4f32(%struct._texture_2d_t addrspace(1)* %pl.image, %struct._sampler_t addrspace(2)* %pl.sampler, <2 x float> %pl.place, i1 true, <2 x i32> zeroinitializer, i1 true, float %pl.level, float 0.000000e+00, i32 0)
+  %pl.four = extractvalue { <4 x float>, i8 } %pl.got, 0
+  %pl.last = extractelement <4 x float> %pl.four, i64 3
+  br label %pl.go
+
+pl.go:                                            ; preds = %pl.read, %entry
+  %pl.kind = phi float [ %pl.last, %pl.read ], [ 0.000000e+00, %entry ]
+  %3 = extractelement <4 x float> %0, i64 1
+>>>>>>>
+<<<<<<<
+  %454 = call float @air.fma.f32(float %453, float 2.550000e+02, float 5.000000e-01)
+=======
+  %454 = call float @air.fma.f32(float %pl.kind, float 2.550000e+02, float 5.000000e-01)
+>>>>>>>
