@@ -430,7 +430,7 @@ static id<MTLTexture> mirrorTakes(id<MTLTexture> depth, BOOL first, uint32_t *st
   id<MTLTexture> t = nil;
   if (!first) {
     if (mirrorThread == pthread_self()) t = mirrorTile;
-  } else if (mirrorWanted > 0 && mirrorRoom(depth.width, depth.height)) {
+  } else if (mirrorWanted > 0 && trialsMay(TRIALS_MIRROR) && mirrorRoom(depth.width, depth.height)) {
     mirrorWanted--;
     mirrorIs = mirrorDue = 0;
     if (!++mirrorStamp) mirrorStamp = 1;
@@ -540,7 +540,8 @@ static BOOL mirrorFits(DepthStep *c, int *own) { // may our program draw now?
 
 // DXMT draws the reflections. Which of our programs may do it? -1: the game's own
 static int mirrorBefore(id e, DepthStep *c) {
-  if (atomic_load_explicit(&c->pipe->state, memory_order_acquire) != 1 || !os_unfair_lock_trylock(&mirrorLock))
+  if (!trialsMay(TRIALS_MIRROR) || atomic_load_explicit(&c->pipe->state, memory_order_acquire) != 1 ||
+      !os_unfair_lock_trylock(&mirrorLock))
     return -1;
   int own = -1;
   BOOL fits = NO;
@@ -558,6 +559,7 @@ static int mirrorBefore(id e, DepthStep *c) {
     }
     mirrorWanted = mirrorPause ? 0 : MIRROR_WANTED;
     if (fits) {
+      trialsUsed(TRIALS_MIRROR);
       [(id<MTLRenderCommandEncoder>)e setFragmentTexture:mirrorTiles atIndex:0];
       mirrorFast++;
       mirrorTell(9, "the reflections are drawn the short way");

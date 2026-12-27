@@ -33,7 +33,7 @@ fi
 
 # The pictures are made once, and again when something about how they are made has changed.
 fresh=1
-for part in Scripts/fetch-items.sh Tools/ItemData/{unpack.py,npz.py,pack.swift} Tools/ItemData/corrections/*.png; do
+for part in Scripts/fetch-items.sh Tools/ItemData/{unpack.py,npz.py,pack.swift,translations.tsv} Tools/ItemData/corrections/*.png; do
   [[ Resources/names.bin -nt $part ]] || fresh=0
 done
 (( fresh )) || Scripts/fetch-items.sh

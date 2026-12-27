@@ -14,13 +14,14 @@ final class SearchField: NSObject, NSTextFieldDelegate {
     var ended: (_ keep: Bool) -> Void = { _ in }
     private(set) var isOpen = false
 
-    private let window: PanelWindow, unseen: Bool
+    private let window: PanelWindow, unseen: Bool, language: Language
     private let field = NSTextField(), count = NSTextField(labelWithString: "")
     private var typed = "", listens = false, game = NSRect.zero
 
     /// `unseen`: for tests, nothing appears on the display and nothing takes the keyboard.
-    init(unseen: Bool = false) {
+    init(_ language: Language = .chinese, unseen: Bool = false) {
         self.unseen = unseen
+        self.language = language
         window = PanelWindow(unseen: unseen)
         super.init()
         window.appearance = NSAppearance(named: .aqua)
@@ -64,7 +65,7 @@ final class SearchField: NSObject, NSTextFieldDelegate {
 
     /// How many items on the display fit what was typed.
     func found(_ n: Int) {
-        count.stringValue = typed.isEmpty ? "输入名称" : "\(n) 个匹配"
+        count.stringValue = typed.isEmpty ? language.say(.type) : language.say(.hits, "\(n)")
         count.sizeToFit()
     }
 
@@ -153,17 +154,21 @@ final class SearchField: NSObject, NSTextFieldDelegate {
             return b
         }
         let all = box(NSRect(origin: .zero, size: size), SearchField.dark, 10)
-        func put(_ label: NSTextField, x: Double, middle: Double, _ colour: NSColor) {
+        func put(_ label: NSTextField, x: Double, middle: Double, _ colour: NSColor, widest: Double) {
             label.font = font(13)
             label.textColor = colour
             label.sizeToFit()
+            if label.frame.width > widest * s {  // a longer word in another language
+                label.font = font(13 * widest * s / label.frame.width)
+                label.sizeToFit()
+            }
             label.setFrameOrigin(NSPoint(x: x * s, y: (middle * s - label.frame.height / 2).rounded()))
             all.addSubview(label)
         }
-        put(NSTextField(labelWithString: "查找物品"), x: 14, middle: 27, SearchField.cream)
-        put(NSTextField(labelWithString: "仅搜当前画面    Enter  保留高亮    Esc  清除并关闭"), x: 14, middle: 64, SearchField.cream)
-        count.stringValue = typed.isEmpty ? "输入名称" : ""
-        put(count, x: 301, middle: 27, SearchField.gold)
+        put(NSTextField(labelWithString: language.say(.find)), x: 14, middle: 27, SearchField.cream, widest: 66)
+        put(NSTextField(labelWithString: language.say(.keys)), x: 14, middle: 64, SearchField.cream, widest: 366)
+        count.stringValue = typed.isEmpty ? language.say(.type) : ""
+        put(count, x: 301, middle: 27, SearchField.gold, widest: 86)
         let paper = box(NSRect(x: 83 * s, y: 13 * s, width: 206 * s, height: 28 * s), SearchField.paper, 5)
         field.font = font(16)
         field.stringValue = typed

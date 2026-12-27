@@ -41,6 +41,7 @@ final class SelfTest {
             ("the lists in program files", programLists), ("an updated game is checked", updatedGame),
             ("reports of other players", otherPlayers),
             ("how a start of the game went", starts), ("speedups after an update", speedups), ("the report", letter),
+            ("what a new chip has found out", newChip),
             ("our own steady icon", steadyIcon), ("one window holds the whole menu bar", steadyIconInOneWindow),
             ("the steady icon comes and goes", steadyIconComes),
             ("the helper for the item names", namesHelper),
@@ -1288,6 +1289,7 @@ final class SelfTest {
         func remove() throws { try Setup(places).remove() }
         func switched(_ fix: Fix) { switches.append(fix) }
         func wished() {}
+        func changedLanguage() {}
         func wasRead() {}
         func close() { closed += 1 }
         func end() { ended += 1 }

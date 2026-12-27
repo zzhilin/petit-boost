@@ -9,6 +9,8 @@
 //                          red (already times the cover) and cover, 0...63. That is as large as most of the pictures
 //                          are, and about as large as they are shown
 //   digits   [234, 12, 8]  examples of the digits in the building list, "digits" says which is which
+//   names-en, names-ja...  the names in the game's other languages: one line for each item, UTF-8, empty if nobody
+//                          knows it
 // "unnamed" are items that look exactly like another one: they are recognised, but nobody can say which of the two it
 // is, so nothing is written on them.
 import Compression
@@ -228,6 +230,24 @@ func block(_ name: String, _ shape: [Int], _ v: [UInt8]) {
 }
 block("pictures", [pictures.count], pictures)
 block("digits", digits["shape"] as! [Int], bin("digits"))
+/// The other languages. The first column of the table is the Chinese name, the first line has the languages' codes.
+/// Several names for one picture stay together. If one of them is not known, none is: half of the answer would be wrong.
+let table = try! String(contentsOfFile: folder + "translations.tsv", encoding: .utf8).split(separator: "\n").map {
+    $0.split(separator: "\t", omittingEmptySubsequences: false).map(String.init)
+}
+let rows = Dictionary(table.dropFirst().map { ($0[0], $0) }, uniquingKeysWith: { a, _ in a })
+for (k, code) in table[0].enumerated().dropFirst() {
+    var known = 0
+    let lines = names.map { name -> String in
+        let parts = name.split(separator: "／").map { rows[String($0)]?[k] ?? "" }
+        if parts.contains("") { return "" }
+        known += 1
+        return parts.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: " / ")
+    }
+    let text = [UInt8](lines.joined(separator: "\n").utf8)
+    block("names-" + code, [text.count], text)
+    print("names in \(code): \(known) of \(names.count)")
+}
 let list: [String: Any] = [
     "version": 2, "game": "1.0.0", "names": names, "kinds": items.map(\.kind),
     "quality": names.map { quality[$0]?[1] as? Int ?? -1 }, "pinyin": names.map(pinyin), "ends": ends,

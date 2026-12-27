@@ -7,6 +7,7 @@ protocol Owner: AnyObject {
     func remove() throws  // takes everything out again; not on the main thread
     func switched(_ fix: Fix)
     func wished()  // you want macOS to be asked for its permission
+    func changedLanguage()  // of the item names
     func wasRead()  // you answered the news
     func close()  // the panel can go
     func end()  // everything is removed, the program can go too
@@ -79,6 +80,15 @@ final class Model: ObservableObject {
     func set(onlyPointed on: Bool) {  // the helper notices by itself, as with the amounts
         problem = nil
         do { try places.set(onlyPointed: on) } catch { problem = error.localizedDescription }
+        look()
+    }
+
+    func set(namesLanguage new: Language?) {  // the background part starts the helper again
+        problem = nil
+        do {
+            try places.set(namesLanguage: new)
+            owner?.changedLanguage()
+        } catch { problem = error.localizedDescription }
         look()
     }
 
@@ -267,7 +277,7 @@ struct Panel: View {
             case .main:
                 state
                 news
-                if !model.report.stories.isEmpty { answer }
+                if !model.report.stories.isEmpty || model.report.hasTrials { answer }
                 problem
                 if !model.isAlone { petitMac }
                 line
@@ -488,6 +498,15 @@ struct Panel: View {
                 Text("Only under the pointer").frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch).controlSize(.mini).tint(Look.gold)
+            Picker(
+                "Language",
+                selection: Binding(get: { model.report.namesLanguage }, set: { model.set(namesLanguage: $0) })
+            ) {
+                Text("As in the game (\(model.report.gameLanguage.name))").tag(Language?.none)
+                Divider()
+                ForEach(Language.allCases, id: \.self) { Text($0.name).tag(Language?.some($0)) }
+            }
+            .pickerStyle(.menu).controlSize(.small).tint(Look.gold)
             Text("⌃⌥N pause   ⌃⌥H only one or all   ⌃F search").foregroundStyle(Look.muted).lineLimit(1)
                 .help(
                     "In the game: Control-Option-N pauses the names, or opens macOS' chooser when no window is chosen. Control-Option-H switches between all of them and the one under the pointer, and Control-F searches in the building list."

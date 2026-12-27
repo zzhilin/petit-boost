@@ -311,6 +311,7 @@ final class Agent: NSObject, NSApplicationDelegate, Owner {
     /// The watcher does not tell of what this program itself has written, and our panel belongs to it. From another
     /// copy of the app it comes with `check`.
     func wished() { if places.takesWish() { permission.ask() } }
+    func changedLanguage() { names.follow(Playing(places).itself) }
 
     func wasRead() { if menu?.model.page == .news { close() } else { refresh() } }
 

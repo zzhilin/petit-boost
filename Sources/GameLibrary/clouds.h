@@ -457,7 +457,8 @@ static id cloudsNewHook(id b, SEL s, MTLRenderPassDescriptor *d) {
   BOOL may = NO, room = NO;
   NSUInteger was = 0;
   @try {
-    if ((may = cloudsComes(d)) && atomic_load_explicit(&cloudsRoom, memory_order_relaxed) > 0) {
+    if ((may = cloudsComes(d)) && atomic_load_explicit(&cloudsRoom, memory_order_relaxed) > 0 &&
+        trialsMay(TRIALS_CLOUDS)) {
       atomic_fetch_sub_explicit(&cloudsRoom, 1, memory_order_relaxed);
       was = d.imageblockSampleLength;
       if (!was) {
@@ -571,7 +572,10 @@ static void cloudsIndexedHook(id e, SEL s, MTLPrimitiveType t, NSUInteger n, MTL
   int how = 0;
   @try {
     how = cloudsBefore(c, p, &shape);
-    if (how == 1) cloudsRealSet(e, @selector(setRenderPipelineState:), p->own);
+    if (how == 1) {
+      trialsUsed(TRIALS_CLOUDS);
+      cloudsRealSet(e, @selector(setRenderPipelineState:), p->own);
+    }
   } @catch (NSException *x) {
     how = 0;
     c->laid = NO;
@@ -652,7 +656,7 @@ static void cloudsDevice(id<MTLDevice> d) {
   @autoreleasepool {
     if (!cloudsWanted || cloudsGpu) return;
     cloudsGpu = [d retain];
-    BOOL fit = [d supportsFamily:MTLGPUFamilyApple7];
+    BOOL fit = chipHas(d, 7);
     if (@available(macOS 15.0, *)) {
     } else fit = NO;
     if (!fit) {

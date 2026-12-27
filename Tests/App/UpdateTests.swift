@@ -933,6 +933,68 @@ extension SelfTest {
         check(Report(p).stories.isEmpty, "not when Petit Boost was set up only while the game ran")
     }
 
+    /// On a chip that is new to Petit Boost the game library finds out which of its parts are faster there, see
+    /// trials.h.
+    func newChip() throws {
+        let p = try home("chip")
+        let build = package.info["PetitBoostLibraryBuild"] as? String ?? "?"
+        try makeFolder(p.support)
+        try Data().write(to: URL(fileURLWithPath: p.loginItem))
+        func text(_ trials: String?) throws -> String {
+            try? files.removeItem(atPath: p.trials)
+            try trials?.write(toFile: p.trials, atomically: true, encoding: .utf8)
+            let text = Letter.text(Report(p), p)
+            let part = text.components(separatedBy: "This Mac:\n").last?.components(separatedBy: "\n\n").first ?? ""
+            print(part.split(separator: "\n").map { "       \($0)" }.joined(separator: "\n"))
+            return part
+        }
+        var mac = try text(nil)
+        check(!Report(p).hasTrials, "on an M5 there are no trials")
+        let system =
+            mac.components(separatedBy: "macOS build ").last?.split(separator: "\n").first.map(String.init) ?? ""
+        check(
+            mac.contains("Apple ") && mac.contains(" GB of memory") && system.count > 3
+                && mac.contains("- on: graphics")
+                && mac.contains("in the game: nothing"), "the report names the chip, the memory, macOS and what is on")
+        let mine = "Is each part faster?\nchip Apple M1 Pro, \(system), \(build)\n"
+        mac = try text(
+            mine + "water 3 14213 17345 1800000000\ncorner 3 9708 8216 1800000000\nclouds 1 9000 9010 1800000000\n")
+        check(
+            mac.contains("for Apple M1 Pro, \(system), \(build):\n")
+                && mac.contains("water: 14.2 ms per frame with it, 17.3 without, 3.1 ms faster, on")
+                && mac.contains(
+                    "corner shading: 9.7 ms per frame with it, 8.2 without, slower on this chip, so it is off on purpose"
+                )
+                && mac.contains("clouds: 9.0 ms per frame with it, 9.0 without, not clear yet, on"),
+            "and what was found out")
+        check(Report(p).hasTrials, "then the panel offers Copy Report, also when nothing is wrong")
+        try
+            "Petit Boost \(build)\ntrial: corner is slower on this chip (9.7 ms per frame with it, 8.2 without), off from now on\ncompression: long test passed, 600 rounds in 9000 ms\ncorner: 3 images\nfits: 41 of 41 usual shaders, 500 in all, after 5 minutes\n"
+            .write(toFile: p.gameLog, atomically: true, encoding: .utf8)
+        let r = Report(p)
+        check(
+            r.stories.isEmpty && LibraryLog(p)?.idle.isEmpty == true && LibraryLog(p)?.fits?.isLow == false,
+            "a part that is off on purpose is no reason to say that Petit Boost needs an update")
+        check(
+            Letter.text(r, p).contains("  trial: corner is slower on this chip")
+                && Letter.text(r, p).contains("  compression: long test passed"), "the lines of the log are there, too")
+        mac = try text(mine.replacingOccurrences(of: system, with: "20A1") + "water 3 14213 17345 1800000000\n")
+        check(mac.contains("which is not used any more:"), "what was found out before an update of macOS is marked")
+        try Data().write(to: URL(fileURLWithPath: p.support + "/off-corner"))
+        check(try text(mine).contains("hidden switches: off-corner"), "hidden switches are named")
+        for bad in [
+            "", "\n\n", "water 3 14213 17345 1800000000", mine + "water 3 14213",
+            mine + "water 9 1 1 1\nwater 3 -5 1 1\nwater 3 99999999999999999999 1 1\nsecret 3 1 1 1\nwater 3 nan 1 1\n",
+            "chip `rm`|\u{1b}[31m\(p.home)/x\nwater x\n", String(repeating: "water 3 14213 17345 1\n", count: 500),
+        ] {
+            mac = try text(bad)
+            check(
+                !mac.contains("ms per frame") && !mac.contains(p.home)
+                    && mac.unicodeScalars.allSatisfy { $0 == "\n" || (32...126).contains($0.value) },
+                "a damaged file does no harm (\(bad.count) characters)")
+        }
+    }
+
     func letter() throws {
         let p = try home("letter")
         let made = try MadeUp(p)

@@ -1389,7 +1389,10 @@ static BOOL waterBefore(id e, WaterStep *c) { // DXMT draws water. YES: waterAft
   BOOL count = NO;
   // DXMT hands over all images in tables, so place 0 is free
   @try {
-    if ((twin = waterFits(c, &notes))) {
+    twin = waterFits(c, &notes); // it also learns, so it is asked in any case
+    if (!trialsMay(TRIALS_WATER)) twin = nil;
+    if (twin) {
+      trialsUsed(TRIALS_WATER);
       waterFast++;
       if (notes) waterRealTexture(e, @selector(setFragmentTexture:atIndex:), notes, 0);
       waterRealSet(e, @selector(setRenderPipelineState:), twin);
@@ -1548,7 +1551,7 @@ static BOOL waterComes(id b, MTLRenderPassDescriptor *d) { // DXMT begins a draw
     c->place = MIN(c->writes, 65535u) << 16 | MIN(c->steps, 65535u);
     for (int i = 0; i < WATER_KEYS; i++)
       if (waterKey[i].on && waterKey[i].place == c->place) c->key = i;
-    if (c->key >= 0 && waterPays && atomic_load(&waterLookers)) c->noted = waterNote(c, b);
+    if (c->key >= 0 && waterPays && atomic_load(&waterLookers) && trialsMay(TRIALS_WATER)) c->noted = waterNote(c, b);
     if (waterAsk > 0 && (waterAsk--, !d.visibilityResultBuffer) &&
         (c->count =
              waterSpare ?: [waterGpu newBufferWithLength:WATER_COUNTS * 9 options:MTLResourceStorageModeShared])) {

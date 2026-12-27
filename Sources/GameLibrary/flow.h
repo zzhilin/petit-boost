@@ -350,7 +350,7 @@ static BOOL flowSwap(const FlowHook *h, int n) { // all of them, or none if one 
 
 static void flowDevice(id<MTLDevice> d) {
   @autoreleasepool { // at the first image DXMT makes, before the other parts
-    if (flowOn || !isGame() || !featureOn("flow") || ![d supportsFamily:MTLGPUFamilyApple7]) return;
+    if (flowOn || !isGame() || !featureOn("flow") || !chipHas(d, 7)) return;
     id<MTLCommandQueue> q = [d newCommandQueue];
     Class c = object_getClass([q commandBuffer]);
     [q release];

@@ -1,5 +1,5 @@
 // The jobs of the game that groups.h replaces, and the text of each replacement. The fields are explained at GroupsFile
-// in groups.h.
+// in groups.h. DOWN(a, b, n) is explained at groupsHead there.
 #define GROUPS_TEXT(...) #__VA_ARGS__ // plain code instead of quotes; the comments in it are only for readers
 static GroupsFile groupsFiles[] = {
     {"0065", "cs_260791e3_9069ca78e7450a285173431b3e52c5c25299e473", 64, 1, 256, 1, 64, 1, 1, 0, 16,
@@ -92,13 +92,10 @@ static GroupsFile groupsFiles[] = {
            float s = c.cb0[2].x;
            float2 A = float2((t.t0.sample(t.s0, uv, level(0), int2(0, -6)).xy - 0.5) * s), B = float2(16384);
            if (lane < 12) B = float2((t.t0.sample(t.s0, uv + float2(0, 26 / sz.y), level(0)).xy - 0.5) * s);
-           float2 E = float2(16384), A2 = min(A, simd_shuffle_and_fill_down(A, B, 1)),
-                  B2 = min(B, simd_shuffle_and_fill_down(B, E, 1));
-           float2 A4 = min(A2, simd_shuffle_and_fill_down(A2, B2, 2)),
-                  B4 = min(B2, simd_shuffle_and_fill_down(B2, E, 2));
-           float2 A8 = min(A4, simd_shuffle_and_fill_down(A4, B4, 4)),
-                  B8 = min(B4, simd_shuffle_and_fill_down(B4, E, 4));
-           float2 m = min(A8, simd_shuffle_and_fill_down(A8, B8, 5));
+           float2 E = float2(16384), A2 = min(A, DOWN(A, B, 1)), B2 = min(B, DOWN(B, E, 1));
+           float2 A4 = min(A2, DOWN(A2, B2, 2)), B4 = min(B2, DOWN(B2, E, 2));
+           float2 A8 = min(A4, DOWN(A4, B4, 4)), B8 = min(B4, DOWN(B4, E, 4));
+           float2 m = min(A8, DOWN(A8, B8, 5));
            if (all(id < uint2(sz))) t.u0.write(float4(m * c.cb0[2].y + 0.5, 0, 0), id);
          })},
     {"0444", "cs_59126437_9069ca78e7450a285173431b3e52c5c25299e473", 32, 16, 32, 16, 64, 1, 0, -1, 16,
@@ -122,13 +119,10 @@ static GroupsFile groupsFiles[] = {
            float a = (t.t0.sample(t.s0, uv, level(0), int2(-6, 0)).x - 0.5) * s, b = 16384;
            if (lane < 12) b = (t.t0.sample(t.s0, uv + float2(26 / sz.x, 0), level(0)).x - 0.5) * s;
            float2 A = float2(a, -fabs(a)), B = float2(b, lane < 12 ? -fabs(b) : 16384.0f);
-           float2 A2 = min(A, simd_shuffle_and_fill_down(A, B, 1)),
-                  B2 = min(B, simd_shuffle_and_fill_down(B, float2(16384), 1));
-           float2 A4 = min(A2, simd_shuffle_and_fill_down(A2, B2, 2)),
-                  B4 = min(B2, simd_shuffle_and_fill_down(B2, float2(16384), 2));
-           float2 A8 = min(A4, simd_shuffle_and_fill_down(A4, B4, 4)),
-                  B8 = min(B4, simd_shuffle_and_fill_down(B4, float2(16384), 4));
-           float2 m = min(A8, simd_shuffle_and_fill_down(A8, B8, 5));
+           float2 A2 = min(A, DOWN(A, B, 1)), B2 = min(B, DOWN(B, float2(16384), 1));
+           float2 A4 = min(A2, DOWN(A2, B2, 2)), B4 = min(B2, DOWN(B2, float2(16384), 2));
+           float2 A8 = min(A4, DOWN(A4, B4, 4)), B8 = min(B4, DOWN(B4, float2(16384), 4));
+           float2 m = min(A8, DOWN(A8, B8, 5));
            if (all(id < uint2(sz))) t.u0.write(float4(m.y * c.cb0[2].y + 0.5, m.x * c.cb0[2].y + 0.5, 0, 0), id);
          })},
     {"0446", "cs_9adc6be7_9069ca78e7450a285173431b3e52c5c25299e473", 16, 32, 16, 32, 1, 64, 0, -1, 16,
@@ -151,11 +145,9 @@ static GroupsFile groupsFiles[] = {
            float s = c.cb0[2].x;
            float2 A = (t.t0.sample(t.s0, uv, level(0), int2(0, -6)).xy - 0.5) * s, B = 0;
            if (lane < 12) B = (t.t0.sample(t.s0, uv + float2(0, 26 / sz.y), level(0)).xy - 0.5) * s;
-           float2 A2 = A + simd_shuffle_and_fill_down(A, B, 1), B2 = B + simd_shuffle_and_fill_down(B, float2(0), 1);
-           float2 A4 = A2 + simd_shuffle_and_fill_down(A2, B2, 2),
-                  B4 = B2 + simd_shuffle_and_fill_down(B2, float2(0), 2);
-           float2 m = A4 + simd_shuffle_and_fill_down(A4, B4, 4) + simd_shuffle_and_fill_down(A4, B4, 8) +
-                      simd_shuffle_and_fill_down(A, B, 12);
+           float2 A2 = A + DOWN(A, B, 1), B2 = B + DOWN(B, float2(0), 1);
+           float2 A4 = A2 + DOWN(A2, B2, 2), B4 = B2 + DOWN(B2, float2(0), 2);
+           float2 m = A4 + DOWN(A4, B4, 4) + DOWN(A4, B4, 8) + DOWN(A, B, 12);
            if (all(id < uint2(sz))) t.u0.write(float4(m * 0.07692308 * c.cb0[2].y + 0.5, 0, 0), id);
          })},
     {"0447", "cs_831def62_9069ca78e7450a285173431b3e52c5c25299e473", 32, 16, 32, 16, 64, 1, 0, -1, 16,
@@ -178,11 +170,9 @@ static GroupsFile groupsFiles[] = {
            float s = c.cb0[2].x;
            float2 A = (t.t0.sample(t.s0, uv, level(0), int2(-6, 0)).xy - 0.5) * s, B = 0;
            if (lane < 12) B = (t.t0.sample(t.s0, uv + float2(26 / sz.x, 0), level(0)).xy - 0.5) * s;
-           float2 A2 = A + simd_shuffle_and_fill_down(A, B, 1), B2 = B + simd_shuffle_and_fill_down(B, float2(0), 1);
-           float2 A4 = A2 + simd_shuffle_and_fill_down(A2, B2, 2),
-                  B4 = B2 + simd_shuffle_and_fill_down(B2, float2(0), 2);
-           float2 m = A4 + simd_shuffle_and_fill_down(A4, B4, 4) + simd_shuffle_and_fill_down(A4, B4, 8) +
-                      simd_shuffle_and_fill_down(A, B, 12);
+           float2 A2 = A + DOWN(A, B, 1), B2 = B + DOWN(B, float2(0), 1);
+           float2 A4 = A2 + DOWN(A2, B2, 2), B4 = B2 + DOWN(B2, float2(0), 2);
+           float2 m = A4 + DOWN(A4, B4, 4) + DOWN(A4, B4, 8) + DOWN(A, B, 12);
            if (all(id < uint2(sz))) t.u0.write(float4(m * 0.07692308 * c.cb0[2].y + 0.5, 0, 0), id);
          })},
     {"0452", "cs_bda8b130_9069ca78e7450a285173431b3e52c5c25299e473", 256, 1, 32, 16, 8, 8, 0, -1, -1,

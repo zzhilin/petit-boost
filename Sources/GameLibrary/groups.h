@@ -21,6 +21,7 @@
 //   - The original does the job if the picture cannot be divided into the bigger groups, if the job is not as expected,
 //     if a shader that relies on a sampler for the nearest pixel gets another one, or if a detail bias asks for a
 //     smaller picture of an image. After an update of the game with other shaders this file does nothing.
+//   - On a chip other than the M5 the order of the threads is tested first, see groupsAnswer.
 
 // groups of w x h threads do the work of coverW x coverH threads of the original, which came in groups of wasW x wasH.
 // part: the groups are a list, and the last one may be smaller. sampler, bias: places in table 1. Only a bias: any
@@ -59,23 +60,108 @@ static void (*groupsRealBuffer)(id, SEL, id, NSUInteger, NSUInteger),
     (*groupsRealOffset)(id, SEL, NSUInteger, NSUInteger), (*groupsRealRun)(id, SEL, MTLSize, MTLSize),
     (*groupsRealThreads)(id, SEL, MTLSize, MTLSize);
 
+// DOWN(a, b, n): each lane gets the a of the lane n places further on, the last n lanes get the first ones of b. From
+// family 8 (M2) on the chip has a function for that. On family 7 (M1) the lanes go round in a circle, and the first n,
+// which arrive at the end, hand on their b
+static const char *groupsHead(id<MTLDevice> gpu) {
+  return chipHas(gpu, 8) ? "#include <metal_stdlib>\nusing namespace metal;\n"
+                           "#define DOWN(a, b, n) simd_shuffle_and_fill_down(a, b, n)\n"
+                         : "#include <metal_stdlib>\nusing namespace metal;\n"
+                           "#define DOWN(a, b, n) simd_shuffle_rotate_down(lane < n ? b : a, n)\n";
+}
+
+// The shaders here and in depth.h count on something that Apple does not promise: every group of threads consists of
+// full SIMD-groups of 32, numbered 0, 1, 2 ..., only the last one of a list may be smaller, and lanes 4n to 4n + 3 are a
+// group of four. So each thread finds its place by these numbers, as in the shaders, and writes down there what it gets
+// from its neighbours. The numbers come from a buffer: then the compiler cannot work out the answers itself.
+static const char groupsAsk[] = GROUPS_TEXT(
+    kernel void lanes(uint2 gr [[threadgroup_position_in_grid]], uint2 size [[dispatch_threads_per_threadgroup]],
+                      uint lane [[thread_index_in_simdgroup]], uint sg [[simdgroup_index_in_threadgroup]],
+                      constant uint *number [[buffer(0)]], device uint *out [[buffer(1)]]) {
+      uint place = min(gr.x * size.x * size.y + sg * 32 + lane, 4095u), a = number[place], b = a + 4096;
+      uint got[13] = {quad_shuffle_xor(a, 1), quad_shuffle_xor(a, 2),  quad_max(a),   simd_shuffle_xor(a, 4),
+                      simd_shuffle_xor(a, 8), simd_shuffle_xor(a, 12), simd_max(a),   DOWN(a, b, 1),
+                      DOWN(a, b, 2),          DOWN(a, b, 4),           DOWN(a, b, 5), DOWN(a, b, 8),
+                      DOWN(a, b, 12)};
+      for (int i = 0; i < 13; i++) out[place * 13 + i] = got[i];
+    });
+
+static BOOL groupsAnswer(id<MTLDevice> gpu) {
+  enum { PLACES = 4096, NUMBERS = 13 };
+
+  // the sizes of groups that are used, a few groups of each: w x h, so many threads in a row of the whole job
+  static const struct {
+    int w, h, row;
+  } ask[] = {{64, 1, 192},  {64, 1, 208}, {64, 1, 224}, {64, 1, 240},
+             {256, 1, 768}, {32, 16, 96}, {16, 32, 48}, {16, 16, 48}};
+
+  const int asks = sizeof ask / sizeof *ask, bytes = PLACES * NUMBERS * 4;
+  NSString *text = [NSString stringWithFormat:@"%s%s", groupsHead(gpu), groupsAsk];
+  id<MTLLibrary> l = [[gpu newLibraryWithSource:text options:nil error:NULL] autorelease];
+  id<MTLFunction> f = [[l newFunctionWithName:@"lanes"] autorelease];
+  id<MTLComputePipelineState> p = f ? [[gpu newComputePipelineStateWithFunction:f error:NULL] autorelease] : nil;
+  id<MTLBuffer> number = [[gpu newBufferWithLength:PLACES * 4 options:MTLResourceStorageModeShared] autorelease],
+                out = [[gpu newBufferWithLength:asks * bytes options:MTLResourceStorageModeShared] autorelease];
+  if (!p || p.threadExecutionWidth != 32 || p.maxTotalThreadsPerThreadgroup < 512 || !number || !out) return NO;
+  for (uint32_t i = 0; i < PLACES; i++) ((uint32_t *)number.contents)[i] = i;
+  id<MTLCommandBuffer> b = [[[gpu newCommandQueue] autorelease] commandBuffer];
+  id<MTLComputeCommandEncoder> k = [b computeCommandEncoder];
+  [k setComputePipelineState:p];
+  [k setBuffer:number offset:0 atIndex:0];
+  for (int a = 0; a < asks; a++) {
+    [k setBuffer:out offset:a * bytes atIndex:1];
+    [k dispatchThreads:MTLSizeMake(ask[a].row, ask[a].h, 1) threadsPerThreadgroup:MTLSizeMake(ask[a].w, ask[a].h, 1)];
+  }
+  [k endEncoding];
+  [b commit];
+  [b waitUntilCompleted];
+  if (b.status != MTLCommandBufferStatusCompleted) return NO;
+  for (int a = 0; a < asks; a++) {
+    int n = ask[a].row * ask[a].h;
+    // where no thread wrote there are zeros, and the third number is never 0
+    for (int i = 0; i < n; i++) {
+      const uint32_t *got = (uint32_t *)out.contents + (a * PLACES + i) * NUMBERS;
+      const int last = MIN(i | 31, n - 1), want[7] = {i ^ 1, i ^ 2, i | 3, i ^ 4, i ^ 8, i ^ 12, last};
+      static const int down[6] = {1, 2, 4, 5, 8, 12};
+      for (int j = 0; j < 7; j++)
+        if (got[j] != want[j]) return NO;
+      // only full SIMD-groups use it
+      for (int j = 0; j < 6 && last == (i | 31); j++)
+        if (got[7 + j] != i + down[j] + ((i & 31) + down[j] < 32 ? 0 : PLACES - 32)) return NO;
+    }
+  }
+  return chipPretends("PRETEND_WRONG") != 1;
+}
+
+// may the shaders here and in depth.h be used? Asked in the background; a chip that is known needs no test
+static BOOL groupsLanes(id<MTLDevice> gpu) {
+  static dispatch_once_t once;
+  static BOOL good;
+  if (!chipIsNew(gpu)) return YES;
+  dispatch_once(&once, ^{
+    good = groupsAnswer(gpu);
+    note(good ? "groups: the order of the threads is right on this chip\n"
+              : "groups: this chip orders its threads in another way, the game's own programs do these jobs\n");
+  });
+  return good;
+}
+
 static void groupsMake(int i, id pipe) {
   @autoreleasepool { // in the background
     GroupsFile *f = &groupsFiles[i];
     NSError *e = nil;
     const char *problem = NULL;
     id<MTLDevice> gpu = [(id<MTLComputePipelineState>)pipe device];
+    if (!groupsLanes(gpu)) return;
     MTLCompileOptions *o = [[[MTLCompileOptions alloc] init] autorelease];
     o.languageVersion = MTLLanguageVersion3_1;
     if (@available(macOS 15.0, *)) {
       o.languageVersion = MTLLanguageVersion3_2;
       o.mathMode = MTLMathModeRelaxed;
     } else o.fastMathEnabled = NO;
-    id<MTLLibrary> l =
-        [[gpu newLibraryWithSource:[NSString stringWithFormat:@"#include <metal_stdlib>\nusing namespace metal;\n%s",
-                                                              f->source]
-                           options:o
-                             error:&e] autorelease];
+    id<MTLLibrary> l = [[gpu newLibraryWithSource:[NSString stringWithFormat:@"%s%s", groupsHead(gpu), f->source]
+                                          options:o
+                                            error:&e] autorelease];
     id<MTLFunction> fn = [[l newFunctionWithName:@(f->shader)] autorelease];
     id<MTLComputePipelineState> twin = fn ? [gpu newComputePipelineStateWithFunction:fn error:&e] : nil;
     if (!twin) problem = e.localizedDescription.UTF8String ?: "it does not compile";
@@ -182,11 +268,12 @@ static void groupsRun(id e, SEL s, MTLSize count, MTLSize size) {
   if (groupsNow.encoder == e && groupsNow.file >= 0) {
     const GroupsFile *f = &groupsFiles[groupsNow.file];
     NSUInteger x = count.width * size.width, y = count.height * size.height;
-    BOOL whole = x % f->coverW == 0 && y % f->coverH == 0;
-    if (size.width == (NSUInteger)f->wasW && size.height == (NSUInteger)f->wasH && size.depth == 1 &&
+    BOOL whole = x % f->coverW == 0 && y % f->coverH == 0, may = trialsMay(TRIALS_GROUPS);
+    if (may && size.width == (NSUInteger)f->wasW && size.height == (NSUInteger)f->wasH && size.depth == 1 &&
         count.depth == 1 && x && y && (whole || (f->part && y == (NSUInteger)f->coverH)) &&
         (f->bias < 0 || groupsNearestThere(f))) {
       groupsTell(groupsNow.file, YES, x, y);
+      trialsUsed(TRIALS_GROUPS);
       id own = strcmp(f->name, "0065") ? nil : depthPyramid(e, groupsNow.table, groupsNow.offset);
       groupsRealSet(e, @selector(setComputePipelineState:), own ?: groupsTwins[groupsNow.file].twin);
       if (whole) groupsRealRun(e, s, MTLSizeMake(x / f->coverW, y / f->coverH, 1), MTLSizeMake(f->w, f->h, 1));
@@ -196,7 +283,7 @@ static void groupsRun(id e, SEL s, MTLSize count, MTLSize size) {
       groupsRealSet(e, @selector(setComputePipelineState:), groupsNow.pipe);
       return;
     }
-    groupsTell(groupsNow.file, NO, x, y);
+    if (may) groupsTell(groupsNow.file, NO, x, y);
     if (!strcmp(f->name, "0065")) {
       groupsRealRun(e, s, count, size);
       depthNotes(e, groupsNow.table, groupsNow.offset, groupsNow.pipe);
@@ -265,9 +352,7 @@ static void groupsStart(void) {
 // once, when Metal is ready; before smooth.h, which must go on seeing DXMT's own programs and numbers
 static void groupsDevice(id<MTLDevice> gpu) {
   @autoreleasepool {
-    if (groupsRealRun || !isGame() || !featureOn("groups") || ![gpu supportsFamily:MTLGPUFamilyApple8] ||
-        !groupsWatchSamplers(gpu))
-      return;
+    if (groupsRealRun || !isGame() || !featureOn("groups") || !chipHas(gpu, 7) || !groupsWatchSamplers(gpu)) return;
     // never sent to the chip, only asked for its class
     id<MTLComputeCommandEncoder> c = [[[[gpu newCommandQueue] autorelease] commandBuffer]
         computeCommandEncoderWithDispatchType:MTLDispatchTypeConcurrent];

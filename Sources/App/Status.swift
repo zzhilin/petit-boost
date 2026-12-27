@@ -19,6 +19,8 @@ struct Report {
     // macOS lets us find it by ourselves; you were asked and have not answered yet
     var maySee = false, askedToSee = false
     var onlyPointed = false  // only the name of the item under the pointer
+    // of the item names: the one you have chosen, nil for that of the game, and what the game uses
+    var namesLanguage: Language?, gameLanguage = Language.english
     var amounts = 0  // for so many items we know how many you had
     var layer = Layer.State.boosted
     var canWrite = true
@@ -35,6 +37,7 @@ struct Report {
     var findings = Findings()  // what was found out about the game, see Findings.swift
     var app: String?  // this build of Petit Boost, and of the library it brings
     var library: String?
+    var hasTrials = false  // this Mac has found out something about its chip that is worth sharing
 
     init() {}
 
@@ -65,6 +68,8 @@ struct Report {
             maySee = places.maySee
             askedToSee = !maySee && places.askedToSee
             onlyPointed = places.onlyPointed
+            namesLanguage = places.namesLanguage
+            gameLanguage = Language.game(places) ?? .mac
             amounts = (file?["items"] as? [String: Any])?.count ?? 0
         }
         display = setup.display.number()
@@ -73,6 +78,7 @@ struct Report {
         findings = Findings.load(places)
         self.app = Package.current?.build
         library = Package.current?.info["PetitBoostLibraryBuild"] as? String
+        hasTrials = Trials(places)?.lines.isEmpty == false
         if let pid = playing.game {
             let start = Playing.started(pid)
             let active = Report.logged(places, since: start)

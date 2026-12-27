@@ -1026,7 +1026,8 @@ static void cornerCopy(const CornerMaker *c) { // the step that has just ended h
             b.retainedReferences);
         cornerTell(10, text);
       }
-      if (known && read && !cornerPause && cornerRoom(t, c->full, b.commandQueue) && (k = [b computeCommandEncoder])) {
+      if (known && read && !cornerPause && trialsMay(TRIALS_CORNER) && cornerRoom(t, c->full, b.commandQueue) &&
+          (k = [b computeCommandEncoder])) {
         // other places for the copies in every frame, but only if the game's own noise moves too: else a still picture
         // has to stay still. After as many frames as the game's noise needs they come back, so that a still picture
         // stays as still as it was after the game's mixing with earlier frames
@@ -1163,10 +1164,15 @@ static id cornerBefore(id e) {
   id<MTLRenderCommandEncoder> r = e;
   id back = nil;
   cornerIdle = 0;
+  if (!trialsMay(TRIALS_CORNER)) { // no copies were made: that is not a miss
+    os_unfair_lock_unlock(&cornerLock);
+    return nil;
+  }
   @autoreleasepool {
     @try {
       cornerFrames++;
       if (cornerFits(c)) {
+        trialsUsed(TRIALS_CORNER);
         if (cornerAsked == CORNER_ASKS && (!cornerFast || cornerFrames - cornerAskedAt >= CORNER_REPORT)) {
           cornerAsked = 0;
           atomic_fetch_add(&cornerRound, 1);
@@ -1542,7 +1548,7 @@ static void cornerStart(void) { // when the library is loaded
 
 static void cornerDevice(id<MTLDevice> d) {
   @autoreleasepool { // at the first image DXMT makes
-    if (!cornerOn || cornerGpu || ![d supportsFamily:MTLGPUFamilyApple7]) return;
+    if (!cornerOn || cornerGpu || !chipHas(d, 7)) return;
     if (@available(macOS 15.0, *)) {
     } else {
       note("corner: needs macOS 15, doing nothing\n");

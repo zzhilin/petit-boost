@@ -117,7 +117,7 @@ final class Recogniser {
         shown.tags = slots.compactMap { s in
             s.item.flatMap {
                 catalogue.unnamed.contains($0)
-                    ? nil : Tag(x: s.field.x, y: s.field.y, name: (s.card ? "创想卡·" : "") + catalogue.names[$0])
+                    ? nil : Tag(x: s.field.x, y: s.field.y, name: (s.card ? Catalogue.card : "") + catalogue.names[$0])
             }
         }
         return shown

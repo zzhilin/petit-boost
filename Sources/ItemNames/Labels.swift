@@ -12,6 +12,8 @@ enum Labels {
         enum State { case plain, pointed, found, passed }  // passed: you search for something else
         var text: String, kind: Kind, state = State.plain
         var tint: UInt32? = nil  // the colour of a bud or a flower
+        var language = Language.chinese  // of the text: it decides about the font
+        var isOnTop: Bool { state == .found || state == .pointed }  // these may touch their neighbours
     }
 
     /// A label, and where its middle is in the game's picture.
@@ -23,16 +25,20 @@ enum Labels {
     /// The names of the items in a list, or how many you have of the one in the shop. `fits`: whether you search for
     /// this name, nil without a search.
     static func names(
-        _ r: Reading, pointed: Int?, onlyPointed: Bool, fits: ((String) -> Bool)?, _ tints: [String: UInt32]
+        _ r: Reading, pointed: Int?, onlyPointed: Bool, fits: ((String) -> Bool)?, _ catalogue: Catalogue
     ) -> Sheet {
         // up: how far the label is above the middle of the item
         let width = Double(r.width)
         let top = Double(r.top)
         let kind: Look.Kind
         let up: Double
+        let language = catalogue.language
         var sheet: Sheet
         switch r.screen {
-        case .compact: (kind, up, sheet) = (.compact, 54, Sheet(area: CGRect(x: 0, y: 580, width: width, height: 40)))
+        case .compact:
+            // names in two lines and their arrows reach further down
+            let height = language == .chinese ? 40.0 : 52
+            (kind, up, sheet) = (.compact, 54, Sheet(area: CGRect(x: 0, y: 580, width: width, height: height)))
         // the first row's names begin above the list
         case .expanded:
             (kind, up, sheet) = (
@@ -43,13 +49,19 @@ enum Labels {
             guard let o = r.offer, o.amount > 0 else { return Sheet(area: .zero) }
             return Sheet(
                 area: CGRect(x: width / 2 - 302, y: 475, width: 604, height: 198),  // all of Glen's words
-                pieces: [Piece(look: Look(text: "【已拥有：\(o.amount)】", kind: .shop), x: Double(o.x), y: Double(o.y))])
+                pieces: [
+                    Piece(
+                        look: Look(text: language.say(.owned, "\(o.amount)"), kind: .shop, language: language),
+                        x: Double(o.x), y: Double(o.y))
+                ])
         case .none: return Sheet(area: .zero)
         }
         let single = onlyPointed && fits == nil
         for (i, tag) in r.tags.enumerated() where !single || i == pointed {
-            var look = Look(text: tag.name, kind: single ? .single : kind, tint: tints[tag.name])
-            if !single, look.text.hasPrefix("创想卡·") { look.text.removeFirst(2) }  // "卡·" is enough
+            guard let name = catalogue.shown(tag.name) else { continue }
+            var look = Look(
+                text: name, kind: single ? .single : kind, tint: catalogue.tints[tag.name], language: language)
+            if !single, look.text.hasPrefix(Catalogue.card) { look.text.removeFirst(2) }  // "卡·" is enough
             look.state =
                 fits?(tag.name) == true
                 ? .found : i == pointed ? .pointed : fits != nil && look.tint == nil ? .passed : .plain
@@ -59,17 +71,23 @@ enum Labels {
     }
 
     /// The line over the list while you search.
-    static func summary(_ typed: String, hits: Int, _ r: Reading) -> Sheet {
-        line("查找  \(typed)   ·   本屏 \(hits) 个    Control-F", at: r.screen == .compact ? 461 : 176, Double(r.width))
+    static func summary(_ typed: String, hits: Int, _ r: Reading, _ language: Language) -> Sheet {
+        let text =
+            language == .chinese
+            ? "查找  \(typed)   ·   本屏 \(hits) 个    Control-F"
+            : "\(language.say(.find)):  \(typed)   ·   \(hits)    Control-F"
+        return line(text, at: r.screen == .compact ? 461 : 176, Double(r.width), language)
     }
 
     /// A short word in the upper part of the picture. The search field has its place below it.
-    static func word(_ text: String, width: Double) -> Sheet { line(text, at: 54, width) }
+    static func word(_ text: String, width: Double, _ language: Language = .chinese) -> Sheet {
+        line(text, at: 54, width, language)
+    }
 
-    private static func line(_ text: String, at y: Double, _ width: Double) -> Sheet {
+    private static func line(_ text: String, at y: Double, _ width: Double, _ language: Language) -> Sheet {
         Sheet(
             area: CGRect(x: width / 2 - 280, y: y - 13, width: 560, height: 26),
-            pieces: [Piece(look: Look(text: text, kind: .line), x: width / 2, y: y)])
+            pieces: [Piece(look: Look(text: text, kind: .line, language: language), x: width / 2, y: y)])
     }
 
     /// The tag whose item is at this place, in units.
@@ -81,19 +99,28 @@ enum Labels {
     /// A label as a small picture. `box`: its place around the middle of the bar, in units.
     struct Drawn { let image: CGImage, box: CGRect, width: Double }
 
+    /// The least height and the greatest width of a bar, and its largest letters.
+    private static func room(_ look: Look) -> (least: Double, widest: Double, largest: Double) {
+        // names in other languages are longer: the one under the pointer gets the room to be read whole
+        let isWide = look.language != .chinese && look.state == .pointed
+        switch look.kind {
+        case .compact: return (18, isWide ? 164 : 83, 11.5)
+        case .expanded: return (14, isWide ? 164 : 83, 10.5)
+        case .bag: return (13, isWide ? 164 : 66, 10)
+        case .shop: return (23, 180, 15)
+        case .single: return (20, 164, 13.5)
+        case .line: return (24, 540, 12)
+        }
+    }
+    /// Whether this name is so long that its end is missing.
+    static func isCut(_ look: Look) -> Bool {
+        let (_, widest, largest) = room(look)
+        return Text(look, widest: widest, largest: largest, colour(0)).isCut
+    }
+
     /// `scale`: pixels for one unit.
     static func draw(_ look: Look, scale: Double) -> Drawn? {
-        let height: Double
-        let widest: Double
-        let largest: Double  // of the bar, and of the letters
-        switch look.kind {
-        case .compact: (height, widest, largest) = (18, 83, 11.5)
-        case .expanded: (height, widest, largest) = (14, 83, 10.5)
-        case .bag: (height, widest, largest) = (13, 66, 10)
-        case .shop: (height, widest, largest) = (23, 180, 15)
-        case .single: (height, widest, largest) = (20, 164, 13.5)
-        case .line: (height, widest, largest) = (24, 540, 12)
-        }
+        let (least, widest, largest) = room(look)
         var back: UInt32 = 0xef2b_2f2b
         var ink: UInt32 = 0xffff_fae3
         var edge: UInt32 = 0x7ed9_c995
@@ -121,16 +148,9 @@ enum Labels {
             ink = (t >> 16 & 255) * 299 + (t >> 8 & 255) * 587 + (t & 255) * 114 > 143_000 ? 0xff21_1e21 : 0xffff_ffff
         }
 
-        let letters = min(largest, (widest - 5) / Double(max(look.text.count, 1)))  // smaller for long names
-        let line = CTLineCreateWithAttributedString(
-            NSAttributedString(
-                string: look.text,
-                attributes: [
-                    .font: CTFontCreateWithName("PingFangSC-Semibold" as CFString, letters, nil),
-                    NSAttributedString.Key(kCTForegroundColorAttributeName as String): colour(ink),
-                ]))
-        let length = CTLineGetTypographicBounds(line, nil, nil, nil)
-        let width = min(widest, look.kind == .line ? length + 32 : max(27, length + 7))
+        let text = Text(look, widest: widest, largest: largest, colour(ink))
+        let width = min(widest, look.kind == .line ? text.width + 32 : max(27, text.width + 7))
+        let height = max(least, text.height)
 
         let bar = CGRect(x: -width / 2, y: -height / 2, width: width, height: height)
         let framed = look.state == .found || look.state == .pointed && look.tint != nil
@@ -150,7 +170,8 @@ enum Labels {
         c.translateBy(x: -box.minX, y: -box.minY)
 
         func round(_ r: CGRect, _ corner: Double) -> CGPath {
-            CGPath(roundedRect: r, cornerWidth: corner, cornerHeight: corner, transform: nil)
+            let corner = text.lines.count > 1 ? min(corner, 8) : corner
+            return CGPath(roundedRect: r, cornerWidth: corner, cornerHeight: corner, transform: nil)
         }
         func fill(_ path: CGPath, _ with: UInt32) {
             c.addPath(path)
@@ -189,14 +210,107 @@ enum Labels {
         }
         c.setShouldSmoothFonts(false)  // that is for text on something solid
         c.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
-        // the middle of this font's Chinese letters is so far above their line
-        c.textPosition = CGPoint(x: -length / 2, y: 0.36 * letters)
-        CTLineDraw(line, c)
+        for line in text.lines {
+            c.textPosition = CGPoint(x: -line.width / 2, y: line.y)
+            CTLineDraw(line.line, c)
+        }
         return c.makeImage().map {
             Drawn(
                 image: $0,
-                box: CGRect(x: box.minX, y: box.minY, width: Double(across) / scale, height: Double(down) / scale),
+                box: CGRect(
+                    x: box.minX, y: box.minY + text.down, width: Double(across) / scale, height: Double(down) / scale),
                 width: width)
+        }
+    }
+
+    /// The letters of a label, in one line or two.
+    struct Text {
+        var lines: [(line: CTLine, width: Double, y: Double)] = []  // y: of the letters' foot, from the middle down
+        var width = 0.0, height = 0.0  // of the bar, 0 when the usual one is enough
+        var down = 0.0  // so far below its usual place
+        var isCut = false  // not all of the name has room
+
+        /// Smaller letters for a long name. In languages with long words they don't get smaller than what can still be
+        /// read: then the name goes on in a second line, and what doesn't fit there either ends with three dots.
+        init(_ look: Look, widest: Double, largest: Double, _ ink: CGColor) {
+            let l = look.language
+            func line(_ text: String, _ size: Double) -> CTLine {
+                CTLineCreateWithAttributedString(
+                    NSAttributedString(
+                        string: text,
+                        attributes: [
+                            .font: l.font(size), NSAttributedString.Key(kCTForegroundColorAttributeName as String): ink,
+                        ]))
+            }
+            func length(_ line: CTLine) -> Double { CTLineGetTypographicBounds(line, nil, nil, nil) }
+            // how far the letters' middle is above their foot
+            func middle(_ size: Double) -> Double { l.isDense ? 0.36 * size : CTFontGetCapHeight(l.font(size)) / 2 }
+
+            if l == .chinese {
+                let size = min(largest, (widest - 5) / Double(max(look.text.count, 1)))
+                let all = line(look.text, size)
+                width = length(all)
+                lines = [(all, width, middle(size))]
+                return
+            }
+            let room = widest - (look.kind == .line ? 32 : 7)
+            let least = look.kind == .line ? 6 : min(largest, 7.5)
+            /// The largest letters with which all these lines fit. Not simply in proportion: the smaller the letters, the
+            /// wider the system's font sets them.
+            func fitting(_ texts: [String], _ most: Double) -> Double {
+                var size = most
+                for _ in 0..<4 {
+                    let long = texts.map { length(line($0, size)) }.max() ?? 0
+                    if long <= room { break }
+                    size *= room / long * 0.999
+                }
+                return size
+            }
+            let one = fitting([look.text], largest)
+            if one >= least || look.kind == .line || look.kind == .shop {
+                let size = max(one, 4)
+                let all = line(look.text, size)
+                width = length(all)
+                lines = [(all, width, middle(size))]
+                return
+            }
+            // where the two lines are most alike in length
+            let words = look.text.split(separator: " ").map(String.init)
+            let typesetter = CTTypesetterCreateWithAttributedString(
+                NSAttributedString(string: look.text, attributes: [.font: l.font(least)]))
+            var parts = (1..<max(words.count, 1)).map {
+                (words[..<$0].joined(separator: " "), words[$0...].joined(separator: " "))
+            }
+            let at = CTTypesetterSuggestLineBreak(typesetter, 0, room)
+            let all = look.text as NSString
+            if at < all.length {
+                parts.append(
+                    (
+                        all.substring(to: at).trimmingCharacters(in: .whitespaces),
+                        all.substring(from: at).trimmingCharacters(in: .whitespaces)
+                    ))
+            }
+            func worst(_ p: (String, String)) -> Double { max(length(line(p.0, largest)), length(line(p.1, largest))) }
+            guard let best = parts.min(by: { worst($0) < worst($1) }) else {
+                // one word that is only a hair too long, for example in Thai
+                let all = line(look.text, one)
+                width = length(all)
+                lines = [(all, width, middle(one))]
+                return
+            }
+            let size = max(6.3, fitting([best.0, best.1], largest * 0.85))
+            let step = size * (l == .thai ? 1.35 : 1.12)
+            for (text, y) in [(best.0, -step / 2), (best.1, step / 2)] {
+                let whole = line(text, size)
+                let isWhole = length(whole) <= room + 0.01
+                let part = isWhole ? whole : CTLineCreateTruncatedLine(whole, room, .end, line("…", size)) ?? whole
+                if !isWhole { isCut = true }
+                lines.append((part, length(part), y + middle(size)))
+            }
+            width = lines.map(\.width).max()!
+            height = 2 * step + 2.5
+            // The bar grows downwards, onto its own item: above it are the numbers of the row before.
+            down = max(0, height / 2 - 9.3)
         }
     }
 
@@ -215,9 +329,10 @@ enum Labels {
         finder.typed = search
         let names = names(
             reading, pointed: pointed, onlyPointed: onlyPointed, fits: finder.isOn(reading) ? finder.fits : nil,
-            catalogue.tints)
+            catalogue)
         return picture(
-            finder.isOn(reading) ? [names, summary(finder.typed, hits: names.hits, reading)] : [names],
+            finder.isOn(reading)
+                ? [names, summary(finder.typed, hits: names.hits, reading, catalogue.language)] : [names],
             width: reading.width, scale: scale)
     }
 
@@ -231,7 +346,9 @@ enum Labels {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
         c.scaleBy(x: 2, y: 2)
-        for sheet in sheets where !sheet.pieces.isEmpty {
+        for var sheet in sheets where !sheet.pieces.isEmpty {
+            // a picture is drawn in this order, only a window looks at which one is on top
+            sheet.pieces = sheet.pieces.filter { !$0.look.isOnTop } + sheet.pieces.filter(\.look.isOnTop)
             let board = LabelBoard()
             let place = sheet.place(over: frame)
             board.show(sheet, over: frame, pixels: 2)
@@ -310,7 +427,7 @@ final class LabelBoard {
         label.contentsScale = pixels
         label.anchorPoint = .zero
         label.bounds.size = CGSize(width: Double(d.image.width) / pixels, height: Double(d.image.height) / pixels)
-        label.zPosition = look.state == .found || look.state == .pointed ? 1 : 0  // these may touch their neighbours
+        label.zPosition = look.isOnTop ? 1 : 0
         layer.addSublayer(label)
         return label
     }
@@ -333,7 +450,7 @@ final class NameSearch {
     func isOn(_ r: Reading) -> Bool { !typed.isEmpty && r.screen.isBuilding }
     func fits(_ name: String) -> Bool {
         if let answer = known[name] { return answer }
-        let answer = Catalogue.matches(name, pinyin[name] ?? "", typed)
+        let answer = catalogue.fits(name, pinyin[name] ?? "", typed)
         known[name] = answer
         return answer
     }

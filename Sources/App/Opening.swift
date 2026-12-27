@@ -119,6 +119,7 @@ final class Opening: NSObject, NSApplicationDelegate, Owner {
     func remove() throws { try Setup(places).remove() }
     func switched(_ fix: Fix) {}  // the background part notices by itself
     func wished() {}
+    func changedLanguage() {}
     func wasRead() {}
     func close() { if !model.working { exit(0) } }
     func end() { exit(0) }

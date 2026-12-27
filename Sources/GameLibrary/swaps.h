@@ -162,7 +162,10 @@ static inline id swapsTwin(id pipe) {
     uint32_t i = swapsPlace((uintptr_t)pipe, k);
     uintptr_t p = atomic_load_explicit(&swapsTable[i].pipe, memory_order_acquire);
     if (!p) break;
-    if (p == (uintptr_t)pipe) return (id)atomic_load_explicit(&swapsTable[i].twin, memory_order_relaxed);
+    if (p != (uintptr_t)pipe) continue;
+    if (!trialsMay(TRIALS_SWAPS)) return pipe;
+    trialsUsed(TRIALS_SWAPS);
+    return (id)atomic_load_explicit(&swapsTable[i].twin, memory_order_relaxed);
   }
   return pipe;
 }

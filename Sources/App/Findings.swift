@@ -128,6 +128,45 @@ struct Findings: Codable, Equatable {
     }
 }
 
+/// What the game library found out on a chip that is new to Petit Boost: is each faster part really faster there?
+/// Sources/GameLibrary/trials.h explains it and writes the file. On an M5 there is none.
+struct Trials {
+    static let parts = [
+        "swaps": "single shaders", "groups": "compute jobs", "corner": "corner shading", "mirror": "reflections",
+        "water": "water", "clouds": "clouds",
+    ]
+    /// "Apple M1 Pro, 25D125, <build of the library>": the results hold for exactly this.
+    let chip: String
+    var lines: [String] = []
+
+    init?(_ places: Places) {
+        guard let data = FileManager.default.contents(atPath: places.trials), data.count < 4096 else { return nil }
+        let text = String(decoding: data, as: UTF8.self).split(separator: "\n")
+        guard let chip = text.first(where: { $0.hasPrefix("chip ") }) else { return nil }
+        self.chip = Letter.plain(String(chip.dropFirst(5)))
+        for line in text {
+            let words = line.split(separator: " ")
+            let numbers = words.dropFirst().compactMap { Int($0) }
+            // trials, time per frame with it and without it (in 1/1000 ms), when
+            guard words.count == 5, numbers.count == 4, let name = Trials.parts[String(words[0])],
+                (1...3).contains(numbers[0]), (1..<1_000_000).contains(numbers[1]),
+                (1..<1_000_000).contains(numbers[2])
+            else { continue }
+            let with = Double(numbers[1]) / 1000
+            let without = Double(numbers[2]) / 1000
+            lines.append(
+                "\(name): \(Trials.ms(with)) ms per frame with it, \(Trials.ms(without)) without, "
+                    + (numbers[0] < 3
+                        ? "not clear yet, on"
+                        : with > without
+                            ? "slower on this chip, so it is off on purpose"
+                            : "\(Trials.ms(without - with)) ms faster, on"))
+        }
+    }
+
+    private static func ms(_ x: Double) -> String { String(format: "%.1f", locale: nil, x) }
+}
+
 /// The text for an issue. It holds versions, names of the game's files, numbers and times, but nothing about you or
 /// your account.
 enum Letter {
@@ -148,6 +187,8 @@ enum Letter {
             "- Petit Boost \(Package.current?.version ?? "?") (\(report.app ?? "?")), fixes \(report.layer), \(report.paused ? "paused" : "not paused"), switched off: \(Fix.shown.filter { report.on[$0] != true && !$0.startsOff }.map(\.rawValue).joined(separator: " ").ifEmpty("none"))",
             "- Petit Mac \(report.petitMac ?? "not found"), Wine \(wine), DXMT \(dxmt), macOS \(os.majorVersion).\(os.minorVersion).\(os.patchVersion)",
         ]
+
+        lines += ["", "This Mac:"] + thisMac(report, places)
 
         lines += [
             "",
@@ -217,16 +258,57 @@ enum Letter {
         return clean(lines.joined(separator: "\n"), places) + "\n"
     }
 
+    /// What somebody has to know who has another Mac: everything was measured on an M5 Max.
+    private static func thisMac(_ report: Report, _ places: Places) -> [String] {
+        var lines = [
+            "- \(system("machdep.cpu.brand_string")), \(ProcessInfo.processInfo.physicalMemory >> 30) GB of memory, macOS build \(system("kern.osversion"))",
+            "- on: \(Fix.shown.filter { report.on[$0] == true }.map(\.rawValue).joined(separator: " ").ifEmpty("nothing"))",
+        ]
+        let shown = Set(Fix.allCases.map(\.file))
+        let hidden = ((try? FileManager.default.contentsOfDirectory(atPath: places.support)) ?? []).filter {
+            ($0.hasPrefix("off-") || $0.hasPrefix("on-")) && !shown.contains($0)
+        }
+        if !hidden.isEmpty {
+            lines.append("- hidden switches: " + hidden.sorted().prefix(20).map(plain).joined(separator: " "))
+        }
+        if let trials = Trials(places) {
+            // the library doesn't use what an earlier macOS or an earlier version of itself has found out
+            let isOld = !trials.chip.hasSuffix(", \(system("kern.osversion")), \(report.library ?? "?")")
+            lines.append(
+                "- tried out in the game, for \(trials.chip)\(isOld ? ", which is not used any more" : ""):\(trials.lines.isEmpty ? " no results" : "")"
+            )
+            lines += trials.lines.map { "  - " + $0 }
+        } else {
+            lines.append("- tried out in the game: nothing (only on chips other than the M5, during heavy play)")
+        }
+        return lines
+    }
+
+    private static func system(_ name: String) -> String {
+        var text = [CChar](repeating: 0, count: 100)
+        var size = text.count
+        guard sysctlbyname(name, &text, &size, nil, 0) == 0 else { return "unknown" }
+        return plain(String(cString: text))
+    }
+
+    /// One line of ordinary characters.
+    static func plain(_ text: String) -> String {
+        String(
+            text.unicodeScalars.prefix(160).map {
+                (32...126).contains($0.value) && !"|`".unicodeScalars.contains($0) ? Character($0) : "?"
+            })
+    }
+
     /// The first lines, and those that say that something was given up.
     private static func loglines(_ places: Places) -> [String] {
         guard let data = FileManager.default.contents(atPath: places.gameLog), data.count < 64 << 20 else { return [] }
         let all = String(decoding: data, as: UTF8.self).split(separator: "\n").map(String.init)
         let odd = all.dropFirst().filter { line in
-            line.hasPrefix("fits: ")
+            line.hasPrefix("fits: ") || line.hasPrefix("trial: ")
                 || [
                     "paused", "fail", "not used", "gave up", "not known", "does not", "error", "is off",
                     "doing nothing", "does nothing", "could not", "not as expected", "draw from now on",
-                    "draws from now on", "the first image is made",
+                    "draws from now on", "the first image is made", "on this chip", " test passed, ",
                 ].contains(where: line.contains)
         }
         return ((all.first.map { [$0] } ?? []) + odd.prefix(25)).map { String($0.prefix(300)) }

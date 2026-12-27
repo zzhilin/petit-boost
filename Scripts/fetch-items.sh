@@ -25,6 +25,7 @@ for line in $files; do
   [[ $(shasum -a 256 "$work/in/$name" | cut -d' ' -f1) == $sum ]] || { echo "$name is not the file that was checked. Nothing was made."; exit 1 }
 done
 python3 -I Tools/ItemData/unpack.py "$work/in" "$work/raw"
+cp Tools/ItemData/translations.tsv "$work/raw/"
 swiftc -O Tools/ItemData/pack.swift -o "$work/pack"
 "$work/pack" "$work/raw" "$work/names.bin" > "$work/said.txt"; tail -1 "$work/said.txt" | cut -d, -f1
 mv "$work/names.bin" Resources/names.bin

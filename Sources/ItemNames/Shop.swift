@@ -15,16 +15,21 @@ final class Shop {
     }
 
     private let catalogue: Catalogue, amounts: Amounts, text: (CVPixelBuffer) -> String
+    private let pause: TimeInterval
     private let queue = DispatchQueue(label: "item names: shop", qos: .userInitiated, autoreleaseFrequency: .workItem)
     private var isReady = false, last: Question?  // the question in the last picture
     // the one whose text was read, and the item: empty until we know it
     private var known: (question: Question, item: OSAllocatedUnfairLock<String>)?
 
-    /// `text` reads a line of text; tests have one of their own.
-    init(_ catalogue: Catalogue, _ amounts: Amounts, text: @escaping (CVPixelBuffer) -> String = Shop.text) {
+    /// `text` reads a line of text; tests have one of their own. `pause`: until it is asked again after nothing.
+    init(
+        _ catalogue: Catalogue, _ amounts: Amounts, pause: TimeInterval = 2, text: ((CVPixelBuffer) -> String)? = nil
+    ) {
+        self.pause = pause
         self.catalogue = catalogue
         self.amounts = amounts
-        self.text = text
+        let language = catalogue.language
+        self.text = text ?? { Shop.text($0, language) }
     }
 
     /// Where the question would be, with scale 1; and once it is there and not read yet, its two names with a higher
@@ -64,10 +69,16 @@ final class Shop {
                 let item = OSAllocatedUnfairLock(initialState: "")
                 known = (question, item)
                 isKnown = true
-                queue.async { [text, catalogue] in
-                    guard text(lines[0]) == "格连" else { return }
+                queue.async { [text, catalogue, pause] in
+                    // While macOS still prepares its text recognition, it may read nothing.
+                    var speaker = text(lines[0])
+                    for _ in 0..<15 where speaker.isEmpty {
+                        Thread.sleep(forTimeInterval: pause)
+                        speaker = text(lines[0])
+                    }
+                    guard Catalogue.plain(speaker) == Catalogue.plain(catalogue.language.glen) else { return }
                     let said = text(lines[1])
-                    if let name = Shop.item(said, catalogue.names) {
+                    if let name = catalogue.item(called: said) {
                         item.withLock { $0 = name }
                     } else {
                         Log.note("item names: Glen asks about \"\(said)\", which is no item we know")
@@ -146,12 +157,13 @@ final class Shop {
 
     /// Reads a line of text with Vision, on this Mac. It never asks for anything and needs no network. Given plain
     /// pixels, it leaves the graphics chip alone, which it does not when it gets a CGImage.
-    static func text(_ pixels: CVPixelBuffer) -> String {
+    static func text(_ pixels: CVPixelBuffer, _ language: Language = .chinese) -> String {
         let request = VNRecognizeTextRequest()
-        request.recognitionLanguages = ["zh-Hans"]
+        request.recognitionLanguages = [language.reading]
         request.usesLanguageCorrection = false
         try? VNImageRequestHandler(cvPixelBuffer: pixels).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined()
+        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(
+            separator: language.isDense ? "" : " ")
     }
 
     private static func buffer(_ width: Int, _ height: Int) -> CVPixelBuffer? {

@@ -10,6 +10,7 @@ final class NamesHelper: NSObject, NSApplicationDelegate {
     private let unseen: Double?  // for tests: nothing can be seen, and the program tells about it after so many seconds
     private var game: pid_t = 0, lock: Int32 = -1, watches: [DispatchSourceProtocol] = []
     private var catalogue: Catalogue!, reader: NamesReader!
+    private var language = Language.chinese
     private let feed = Feed()
     // nil in a stand-in home: a test must not make macOS ask anything
     private var sight: Sight?
@@ -59,6 +60,10 @@ final class NamesHelper: NSObject, NSApplicationDelegate {
             exit(1)
         }
         self.catalogue = catalogue
+        let wanted = places.namesLanguage ?? Language.game(places) ?? .mac
+        language = catalogue.languages.contains(wanted) ? wanted : .chinese
+        catalogue.speak(language)
+        Log.note("item names: in \(language.rawValue)\(places.namesLanguage == nil ? ", as the game" : "")")
         Background.announce(lock, build: package.build)
         for pid in [game, parent] {  // the background part can also crash, and then nobody else would end us
             let source = DispatchSource.makeProcessSource(identifier: pid, eventMask: .exit, queue: .main)
@@ -120,7 +125,7 @@ final class NamesHelper: NSObject, NSApplicationDelegate {
 
     private func addDisplay() {
         let overlay = NameOverlay(catalogue, unseen: unseen != nil)
-        let field = SearchField(unseen: unseen != nil)
+        let field = SearchField(language, unseen: unseen != nil)
         self.overlay = overlay
         self.field = field
         field.changed = { [unowned self] in
@@ -148,12 +153,12 @@ final class NamesHelper: NSObject, NSApplicationDelegate {
                 "item names: \(isAllowed ? "the game's window is not seen any more" : "your choice of the window does not count any more"): \(why)"
             )
             isAway = how == .away
-            if !isAllowed { say(later: "按 ⌃⌥N 重新选择游戏窗口，继续显示名称") } else { findAgain(how) }
+            if !isAllowed { say(later: language.say(.again)) } else { findAgain(how) }
             update()
         }
         sight.waits = { [unowned self] in
             Log.note("item names: macOS does not answer, so it may be asking you")
-            say(later: "macOS 可能正在询问权限：请按 ⌘Tab 离开游戏，点“允许”")
+            say(later: language.say(.asking))
         }
         // Not when the game has been running for a while: then the background part was replaced, or we crashed, and
         // nobody expects a question.
@@ -162,7 +167,7 @@ final class NamesHelper: NSObject, NSApplicationDelegate {
         } else if let start = Playing.started(game), Date().timeIntervalSince(start) < 120 {
             startClock = tick(1) { [unowned self] in waitForGame() }
         } else {
-            say(later: "按 ⌃⌥N 选择游戏窗口，显示物品名称")
+            say(later: language.say(.choose))
         }
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.addObserver(
@@ -269,7 +274,7 @@ final class NamesHelper: NSObject, NSApplicationDelegate {
     private func findAgain(_ how: Sight.Loss) {
         if how == .other { misses += 1 }
         guard NamesHelper.goesOn(how, misses: misses) else {
-            say(later: "已停止查看游戏窗口，按 ⌃⌥N 继续显示名称")
+            say(later: language.say(.stopped))
             return
         }
         startClock?.invalidate()
@@ -330,7 +335,7 @@ final class NamesHelper: NSObject, NSApplicationDelegate {
                 "item names: \(isActive ? "the game's window stays in layer \(level)" : "macOS did not let us come to the front"), so the chooser waits for the key"
             )
             if isActive { Together.bring(game) }
-            say(later: "按 ⌃⌥N 选择游戏窗口，显示物品名称")
+            say(later: language.say(.choose))
         }
     }
 
@@ -371,7 +376,7 @@ final class NamesHelper: NSObject, NSApplicationDelegate {
                 Log.note("item names: found the game's window, as you have allowed")
                 if !isGreeted {
                     isGreeted = true
-                    say(later: "物品名称已开启")
+                    say(later: language.say(.isOn))
                 }
             case .failed(let why):
                 Log.note("item names: the game's window was not found, \(why)")
@@ -384,16 +389,16 @@ final class NamesHelper: NSObject, NSApplicationDelegate {
         switch answer {
         case .chosen:
             Log.note("item names: you have chosen the game's window")
-            say(later: "物品名称已开启")
+            say(later: language.say(.isOn))
         case .other(let name):
             Log.note("item names: something else than the game's window was chosen, one of \(name)")
-            say(later: "所选的是“\(name)”的窗口，按 ⌃⌥N 重新选择游戏窗口")
+            say(later: language.say(.other, name))
         case .nothing:
             Log.note("item names: nothing was chosen")
-            say(later: "未选择窗口，按 ⌃⌥N 可再次选择")
+            say(later: language.say(.nothing))
         case .failed(let why):
             Log.note("item names: macOS could not open its chooser, \(why)")
-            say(later: "无法打开系统的窗口选择器，按 ⌃⌥N 重试")
+            say(later: language.say(.failed))
         }
         update()
         let front = NSWorkspace.shared.frontmostApplication
@@ -522,12 +527,12 @@ final class NamesHelper: NSObject, NSApplicationDelegate {
         case .pause:
             state.isPaused.toggle()
             update()
-            say(state.isPaused ? "已暂停显示名称" : "已恢复显示名称")
+            say(language.say(state.isPaused ? .paused : .resumed))
         case .only:
             let on = !places.onlyPointed
             do { try places.set(onlyPointed: on) } catch { Log.note("item names: \(error)") }
             overlay?.onlyPointed = on
-            say(on ? "只显示鼠标所指物品的名称" : "显示全部名称")
+            say(language.say(on ? .onlyPointed : .all))
         case .search:
             guard let field, let place else { return }
             field.open(overlay?.search ?? "", over: place.frame, above: place.level)
@@ -811,6 +816,7 @@ final class NamesKeeper {
     private let places: Places, program: String
     private var helper: (pid: pid_t, end: DispatchSourceProcess)?
     private var game: pid_t?, starts = 0  // of the helper, for this game
+    private var language: Language?  // the one you had chosen when it was started
     var ended: () -> Void = {}  // time to look again
 
     init(_ places: Places, _ program: String) {
@@ -834,14 +840,16 @@ final class NamesKeeper {
             if let helper { kill(helper.pid, SIGTERM) }
             return
         }
+        if helper != nil, places.namesLanguage != language { again() }  // a new one speaks the other language
         guard helper == nil, starts < 4 else { return }
         starts += 1
+        language = places.namesLanguage
         do { watch(try startDetached([program, "--names"] + (places.practice ? ["--home", places.home] : []))) } catch {
             Log.note("item names: \(error)")
         }
     }
 
-    /// The permission has come or gone: a new helper takes the other way to the window.
+    /// For example when the permission has come or gone: a new helper takes the other way to the window.
     func again() {
         starts = 0
         if let helper { kill(helper.pid, SIGTERM) }

@@ -52,7 +52,8 @@ final class NameOverlay {
 
     /// A short word in the upper part of the picture, for example that the names pause now.
     func say(_ text: String, for seconds: Double = 1.5, over frame: NSRect, above level: Int) {
-        word.show(Labels.word(text, width: frame.width / frame.height * 720), over: frame, above: level)
+        word.show(
+            Labels.word(text, width: frame.width / frame.height * 720, catalogue.language), over: frame, above: level)
         words += 1
         let mine = words
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
@@ -64,11 +65,12 @@ final class NameOverlay {
         pointed = under(pointer)
         let searching = finder.isOn(reading)
         let sheet = Labels.names(
-            reading, pointed: pointed, onlyPointed: onlyPointed, fits: searching ? finder.fits : nil, catalogue.tints)
+            reading, pointed: pointed, onlyPointed: onlyPointed, fits: searching ? finder.fits : nil, catalogue)
         hits = sheet.hits
         names.show(sheet, over: frame, above: level)
         if searching {
-            summary.show(Labels.summary(finder.typed, hits: hits, reading), over: frame, above: level)
+            summary.show(
+                Labels.summary(finder.typed, hits: hits, reading, catalogue.language), over: frame, above: level)
         } else {
             summary.hide()
         }

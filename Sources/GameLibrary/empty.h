@@ -1447,7 +1447,7 @@ static void emptyStart(void) { // when the library is loaded, next to the other 
 // programs
 static void emptyDevice(id<MTLDevice> d) {
   @autoreleasepool {
-    if (!emptyOn || emptyGpu || ![d supportsFamily:MTLGPUFamilyApple7]) return;
+    if (!emptyOn || emptyGpu || !chipHas(d, 7)) return;
     emptyGpu = [d retain];
     emptyWatch(d);
     MTLTextureDescriptor *x = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm

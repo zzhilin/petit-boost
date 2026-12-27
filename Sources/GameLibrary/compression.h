@@ -34,6 +34,9 @@
 // scattered pixels. Whether a game does that cannot be known in advance, so group 2 is measured in the running game:
 // see "is it faster in this game?" below.
 //
+// All this was measured on an M5 Max. On another chip compression_new.h finds out first what can be compressed there and
+// tests it; before the M5 that is only group 1, without the images that shaders may write.
+//
 // Two harmless differences were found, both only rounding: the colour of a pass that only clears an sRGB or a 16-bit
 // unorm or snorm image (one step), and small levels that Metal itself makes from big ones (one or two steps of 255;
 // group 2 leaves such images out, group 1 has it like the older rule, for R32 images czSmaller() makes exact ones).
@@ -294,12 +297,17 @@ CZ_RARE static void czRemember(CzKind k) {
   czSaveFile();
 }
 
+#include "compression_new.h"
+
 // ---------- copies into a part of an image ----------
 // The chip has a weak spot of its own (seen with macOS 26.7.3 on an M5 Max). After a copy into a part of a compressed
 // image, the FIRST read shows a few wrong 8x8 blocks in about one of a thousand copies, if the right or the lower edge
 // of that part is not at a multiple of 16 pixels. Later reads are right. Stock DXMT has this with ordinary images;
 // without the lines below, this file would bring it to the typeless ones. The same copy cut at the last multiple of 16
 // was right every time, and so are copies of a whole level.
+// (27 Dec 2026: with the cuts about one of 300,000 copies of the test in compression_new.h was still wrong.)
+// Nobody knows how other chips do here, so on a new chip nothing is copied into a part of a compressed image at all:
+// see czAround().
 
 typedef struct {
   Class *owner;
@@ -375,6 +383,12 @@ static void (*czWholeBT)(id, SEL, id, NSUInteger, NSUInteger, NSUInteger, MTLSiz
 
 static void czCutBT(id e, SEL s, id b, NSUInteger o, NSUInteger r, NSUInteger m, MTLSize z, id t, NSUInteger sl,
                     NSUInteger l, MTLOrigin g) {
+  id<MTLTexture> around = czAround(e, t, sl, l, z);
+  if (around) {
+    czWholeBT(e, s, b, o, r, m, z, around, 0, 0, g);
+    czLevel(e, t, sl, l, YES);
+    return;
+  }
   CzPart p[4];
   int n = czCut(t, l, z, g, p);
   if (!n) {
@@ -391,6 +405,12 @@ static void (*czWholeBTO)(id, SEL, id, NSUInteger, NSUInteger, NSUInteger, MTLSi
 
 static void czCutBTO(id e, SEL s, id b, NSUInteger o, NSUInteger r, NSUInteger m, MTLSize z, id t, NSUInteger sl,
                      NSUInteger l, MTLOrigin g, NSUInteger x) {
+  id<MTLTexture> around = czAround(e, t, sl, l, z);
+  if (around) {
+    czWholeBTO(e, s, b, o, r, m, z, around, 0, 0, g, x);
+    czLevel(e, t, sl, l, YES);
+    return;
+  }
   CzPart p[4];
   int n = czCut(t, l, z, g, p);
   if (!n) {
@@ -402,11 +422,14 @@ static void czCutBTO(id e, SEL s, id b, NSUInteger o, NSUInteger r, NSUInteger m
                MTLSizeMake(p[i].w, p[i].h, 1), t, sl, l, MTLOriginMake(g.x + p[i].x, g.y + p[i].y, g.z), x);
 }
 
-static void (*czWholeTT)(id, SEL, id, NSUInteger, NSUInteger, MTLOrigin, MTLSize, id, NSUInteger, NSUInteger,
-                         MTLOrigin);
-
 static void czCutTT(id e, SEL s, id t, NSUInteger sl, NSUInteger l, MTLOrigin g, MTLSize z, id u, NSUInteger sl2,
                     NSUInteger l2, MTLOrigin g2) {
+  id<MTLTexture> around = czAround(e, u, sl2, l2, z);
+  if (around) {
+    czWholeTT(e, s, t, sl, l, g, z, around, 0, 0, g2);
+    czLevel(e, u, sl2, l2, YES);
+    return;
+  }
   CzPart p[4];
   int n = czCut(u, l2, z, g2, p);
   if (!n) {
@@ -585,7 +608,7 @@ static _Atomic int czOwnCount;
 // it.
 __attribute__((unused)) static void compressionOwnQueue(id<MTLCommandQueue> q) {
   int i = atomic_fetch_add(&czOwnCount, 1);
-  if (i < 8) atomic_store(&czOwnQueues[i], (void *)q);
+  if (i < 8) atomic_store(&czOwnQueues[i], (void *)[q retain]); // kept, or a later queue could get its address
 }
 
 // remembers what is on its way to the chip, so that a switch can wait for it, and adds up how long the chip worked
@@ -1194,6 +1217,8 @@ static BOOL czShort(void) {
   return !sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &n, NULL, 0) && level > 1;
 }
 
+static BOOL compressionTrying(void) { return czTrial.layout; } // for trials.h, on the same thread
+
 static void czConsider(void) { // every 40 frames: is this heavy play, and is it time for a trial?
   uint64_t frames = atomic_load(&czFrames), now = czNanos();
   double worked = czWorkOf(0), wall = (now - czTrial.since) / 1e9, work = worked - czTrial.worked;
@@ -1201,7 +1226,7 @@ static void czConsider(void) { // every 40 frames: is this heavy play, and is it
   czTrial.frames = frames;
   czTrial.since = now;
   czTrial.worked = worked;
-  if (!heavy || (czTrial.heavy += wall) < CZ_FIRST) return;
+  if (!heavy || (czTrial.heavy += wall) < CZ_FIRST || trialsRunning()) return;
   // the twins need up to 2.4 GB for a moment, and other apps come first
   if (czShort()) {
     static BOOL said;
@@ -1215,6 +1240,7 @@ static void czConsider(void) { // every 40 frames: is this heavy play, and is it
   // the most pixels first; at least one large image, and at most 2.4 GB of twins
   CzSet set;
   long most = 3000000, room = 600000000;
+  if (czNew) room = MIN(room, (long)(chipMemory() * 16e6)); // on a new chip also at most a sixteenth of the memory
   for (int l = 1; l < CZ_LAYOUTS; l++)
     if (czWanted(l)) {
       czCollect(&set, l, NO);
@@ -1396,8 +1422,9 @@ static id czLibraryHook(id device, SEL s, dispatch_data_t data, NSError **e) {
 static void czWatch(void) {
   @autoreleasepool {
     id<MTLDevice> d = MTLCreateSystemDefaultDevice();
-    if (d && czHook(object_getClass(d), @selector(newLibraryWithData:error:), "@32@0:8@16^@24", (IMP)czLibraryHook,
-                    &czRealLibrary, YES))
+    if (d && (czCan(d) & CZ_WRITTEN) &&
+        czHook(object_getClass(d), @selector(newLibraryWithData:error:), "@32@0:8@16^@24", (IMP)czLibraryHook,
+               &czRealLibrary, YES))
       czWatched = object_getClass(d);
     [d release];
   }
@@ -1630,6 +1657,14 @@ static BOOL czMayR32(id device, long area) {
   return NO;
 }
 
+static _Atomic int czWrites; // on a new chip: images that shaders may write have passed their test, too
+
+// may this image of group 1 be compressed on a new chip?
+static BOOL czMayNew(id device, MTLTextureDescriptor *t) {
+  CzKind k = czKindOf(t);
+  return (!(t.usage & MTLTextureUsageShaderWrite) || atomic_load(&czWrites)) && !czIsUnsafe(&k) && czGains(device, t);
+}
+
 static id czNewTextureHook(id device, SEL s, MTLTextureDescriptor *t) {
   if (!t || !czFromDXMT(__builtin_return_address(0))) CZ_PASS czRealNewTexture(device, s, t);
   MTLTextureUsage usage = t.usage;
@@ -1646,7 +1681,7 @@ static id czNewTextureHook(id device, SEL s, MTLTextureDescriptor *t) {
   // Metal rounds differently when it makes the smaller levels of a compressed image (by one step, not damage). For R32
   // images czSmaller() sees to that
   if (group == 2 && t.mipmapLevelCount != 1 && !numbers) group = 0;
-  if (group == 1 && atomic_load(&czHold)) group = 0;
+  if (group == 1 && (atomic_load(&czHold) || (czNew && !czMayNew(device, t)))) group = 0;
   CzKind kind = {0};
   if (group == 2) {
     kind = czKindOf(t);
@@ -1668,6 +1703,7 @@ static id czNewTextureHook(id device, SEL s, MTLTextureDescriptor *t) {
       }
     }
     if (image) {
+      if (czNew) objc_setAssociatedObject(image, &czOurs, @(usage), OBJC_ASSOCIATION_RETAIN);
       long size = area * (long)t.arrayLength * bytes, n = atomic_fetch_add(&czChanged, 1) + 1,
            total = atomic_fetch_add(&czChangedBytes, size) + size;
       if (n <= 400 || n % 500 == 0)
@@ -2039,6 +2075,8 @@ static int czTestR32(void) {
 
 // ---------- start ----------
 
+static BOOL czTested; // group 1 was right in czTest()
+
 // On a background thread: looks at everything group 2 needs, tests it, and only then switches it on. Returns NO when
 // group 1 may not be compressed either. When there is nothing to test with (older macOS), group 1 works as it always
 // did.
@@ -2047,7 +2085,7 @@ static BOOL czPrepare(void) {
     uint64_t start = czNanos();
     if (@available(macOS 26.0, *)) {
       id<MTLDevice> device = MTLCreateSystemDefaultDevice(); // stays for ever
-      if (!device || ![device.name hasPrefix:@"Apple M5"] ||
+      if (!device || !(czCan(device) & CZ_WRITTEN) ||
           ![device respondsToSelector:@selector(newTextureViewPoolWithDescriptor:error:)]) {
         note("compression: this chip or macOS is not known, 32-bit images stay as they are\n");
         return YES;
@@ -2105,6 +2143,7 @@ static BOOL czPrepare(void) {
         return YES;
       }
       int first = 0, wrong = czTest(&first);
+      czTested = wrong >= 0 && !first;
       double took = (czNanos() - start) / 1e6;
       if (wrong) {
         note(
@@ -2152,6 +2191,55 @@ static void czPrepareR32(void) {
         (czNanos() - start) / 1e6);
 }
 
+// All of it on a new chip. A line for each decision: people send us these logs. (None may end like "the whole part does
+// nothing", the app would take that for the switch "graphics".)
+static void czStartNew(id<MTLDevice> device, BOOL all) {
+  czNew = YES;
+  int can = czCan(device), found = 0, at = 0;
+  if (!can || !czGuardCopies()) return;
+  // the file says how many pixels were wrong, on which chip, macOS and build, and in the next line where
+  char old[500], name[200];
+  size_t n = snprintf(name, sizeof name, "%s\n", chipSignature(device).UTF8String);
+  BOOL known = readText("compression-test.txt", old, sizeof old) && sscanf(old, "%d %n", &found, &at) == 1 &&
+               !strncmp(old + at, name, n);
+  if (known && found) {
+    note("compression: is off, an earlier start found %d wrong pixels %s\n", found, old + at + n);
+    return;
+  }
+  if (!known) { // what compression.txt says was found out on another chip, macOS or build
+    pthread_mutex_lock(&czGate);
+    czUnsafeCount = 0;
+    memset(czSpeed, 0, sizeof czSpeed);
+    for (int l = 0; l < CZ_LAYOUTS; l++) atomic_store(&czSlower[l], 0);
+    pthread_mutex_unlock(&czGate);
+    czSaveFile();
+    note("compression: first start of this build on this chip and macOS, nothing is compressed before the long test\n");
+  }
+  uint64_t start = czNanos();
+  CzResult r = czTestPairs(device, known ? CZ_SHORT : CZ_LONG, can & CZ_WRITTEN);
+  if (r.wrong < 0) {
+    note("compression: is off, the test could not run\n");
+    return;
+  }
+  snprintf(old, sizeof old, "%d %s%s", r.wrong, name, r.where);
+  if (r.wrong || !known) writeText("compression-test.txt", old);
+  if (r.wrong) {
+    note("compression: is off, the test found %d wrong pixels %s\n", r.wrong, r.where);
+    return;
+  }
+  note("compression: %s test passed, %d rounds in %.0f ms%s. Images that are only drawn are compressed from now on\n",
+       known ? "short" : "long", r.rounds, (czNanos() - start) / 1e6,
+       r.layout == 2 ? " (a look through another layout shows no damage here)" : "");
+  atomic_store(&czHold, 0);
+  if (!(can & CZ_WRITTEN)) return;
+  if (!all || !chipMacOS(26)) note("compression: images that shaders may write need macOS 26 and stay as they are\n");
+  else if (!czPrepare()) atomic_store(&czHold, 1); // wrong pixels in formats of group 1: nothing at all
+  else if (czTested) {
+    atomic_store(&czWrites, 1);
+    czPrepareR32();
+  }
+}
+
 static void compressionStart(void) { // when the library is loaded
   if (!isGame() || !featureOn("compression")) return;
   for (uint32_t i = 0; i < _dyld_image_count(); i++) {
@@ -2192,6 +2280,13 @@ static void compressionStart(void) { // when the library is loaded
   // never on a thread of the game
   atomic_store(&czHold, 1);
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice(); // stays for ever
+    if (device && chipIsNew(device)) {
+      @autoreleasepool {
+        czStartNew(device, all);
+      }
+      return;
+    }
     if (czGuardCopies() && (!all || czPrepare())) atomic_store(&czHold, 0);
     czPrepareR32();
   });
@@ -2199,11 +2294,15 @@ static void compressionStart(void) { // when the library is loaded
 
 static void compressionDevice(id<MTLDevice> device) { // before the first image
   if (!czLayerStart || czRealNewTexture) return;
-  if (![device.name hasPrefix:@"Apple M5"]) {
-    note("compression: only tested on M5 chips, doing nothing\n");
+  int can = czCan(device);
+  if (!can) {
+    note("compression: is off, %s would not compress more images than it does\n", device.name.UTF8String);
     return;
   }
-  if (czRealListener) czWatchSteps(device);
+  czNew = chipIsNew(device);
+  if (can == CZ_DRAWN)
+    note("compression: this chip can't compress images that shaders may write, they stay as they are\n");
+  if (czRealListener && (can & CZ_WRITTEN)) czWatchSteps(device);
   if (czHook(object_getClass(device), @selector(newTextureWithDescriptor:), "@24@0:8@16", (IMP)czNewTextureHook,
              &czRealNewTexture, YES))
     note("active on %s\n", device.name.UTF8String);

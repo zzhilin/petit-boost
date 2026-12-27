@@ -13,6 +13,12 @@
 
 MaaPetit made its pictures from the players' wiki [BWIKI](https://wiki.biligame.com/xbgd/). The pictures belong to HoYoverse.
 
+## Translations
+
+`translations.tsv` has the names of 3,081 items in the 14 other languages of the game. 3,057 of them are from [Loomix](https://loomix.fun/README.md) (release `20261227-g1.0.0-f91-r001`), 24 from [Miracle Parade](https://github.com/ptrlrd/miracle-parade). They were joined by the exact Chinese name and the game's item id. Nothing was guessed or translated by us. Loomix gives its own work away under CC0, and Miracle Parade allows community use. The names themselves belong to HoYoverse.
+
+`python3 -I translations.py names.json translations.tsv` makes the file from a table of names. Items without a translation show no name in that language.
+
 ## Corrections
 
 `corrections/` has pictures that replace or complete the ones above, because the game draws the item differently:
@@ -30,4 +36,4 @@ MaaPetit made its pictures from the players' wiki [BWIKI](https://wiki.biligame.
 2. Read the lists that `pack.swift` prints: items it left out and items that share a picture. A wrong name is much worse than none.
    - Items whose picture belongs to something else are listed in `placeholders` in `pack.swift`.
    - Items with the same picture get the plain one's name if there is one, otherwise up to three names, otherwise none.
-3. Run the tests: `Scripts/build.sh`.
+3. Run the tests: `Scripts/test.sh`.

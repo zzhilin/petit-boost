@@ -15,6 +15,9 @@ enum NameTests {
         ("the digits of an amount", amountDigits), ("amounts on the display", amountsSeen),
         ("amounts that are remembered", amountsFile), ("Glen's question", shopQuestion),
         ("what Glen's question is about", shopNames),
+        ("the language of the game", languageOfTheGame), ("names in other languages", namesInLanguages),
+        ("the search in other languages", searchInLanguages), ("labels in other languages", labelsInLanguages),
+        ("another language is chosen", languageChosen),
         ("how the names look", nameLabels), ("the windows of the names", nameWindows),
         ("the search field", nameSearchField),
     ]

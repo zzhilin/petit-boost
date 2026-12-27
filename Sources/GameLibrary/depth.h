@@ -33,6 +33,8 @@
 // image, or copies into it, waits for the pyramid with a fence of our own.
 //
 // groups.h asks depthPyramid() for the program of the pyramid's first job.
+//
+// On a chip other than the M5 the notes are tested first, see depthProof. If they are wrong, nothing here is used.
 
 #define PETIT_DEPTH 1
 #include <os/lock.h>
@@ -707,6 +709,10 @@ static void depthNotes(id<MTLComputeCommandEncoder> e, id table, NSUInteger offs
 
 static void depthMake(void) {
   @autoreleasepool { // in the background: the programs
+    if (!groupsLanes(depthGpu)) {
+      atomic_store(&depthReady, -1);
+      return;
+    }
     if (@available(macOS 15.0, *)) {
     } else {
       depthTell(15, "this macOS is too old for the faster pyramid and the reflections");
@@ -752,6 +758,112 @@ static void depthMake(void) {
     if (!depthLibrary) note("depth: the programs could not be made: %s\n", e.localizedDescription.UTF8String ?: "?");
     else mirrorPrograms();
   }
+}
+
+// (depthWork) On a chip that nobody has measured: a small picture with all kinds of numbers in it goes through the
+// pyramid and through the job that only takes notes, and the notes are compared with what the processor finds
+static BOOL depthProof(void) {
+  enum { W = 456, H = 328, X = (W + 15) / 16, Y = (H + 15) / 16 };
+
+  id<MTLComputePipelineState> pipe[2] = {atomic_load(&depthPyramids[0][1]), atomic_load(&depthNoter)};
+  if (!pipe[0] && !pipe[1]) return YES; // then nothing here is ever used
+  static float z[H][W];
+  uint32_t x = 2463534242u;
+  for (int i = 0; i < H; i++)
+    for (int k = 0; k < W; k++) {
+      x ^= x << 13;
+      x ^= x >> 17;
+      x ^= x << 5;
+      // each block has its own distance, some have sky in them
+      z[i][k] = (k / 50 + i / 50) % 5 ? ldexpf((x & 65535) / 65536.0f, -((i / 16 * 5 + k / 16) % 12)) : 0;
+    }
+  // and what is no depth, also at the edges
+  z[5][20] = NAN;
+  z[70][90] = INFINITY;
+  z[100][200] = -1;
+  z[H - 1][330] = 1.5f;
+  z[200][W - 1] = -INFINITY;
+  z[300][440] = 1;
+  z[H - 1][W - 1] = 0.75f;
+  // the depth, the first three levels in one image (nobody looks at them), the fourth, and the notes of both jobs
+  id<MTLTexture> t[5];
+  static const int wide[5] = {W, W / 2, X, X, X}, high[5] = {H, H / 2, Y, Y, Y};
+  for (int i = 0; i < 5; i++) {
+    MTLTextureDescriptor *d = [MTLTextureDescriptor
+        texture2DDescriptorWithPixelFormat:i < 3 ? MTLPixelFormatR32Float : MTLPixelFormatRGBA32Uint
+                                     width:wide[i]
+                                    height:high[i]
+                                 mipmapped:NO];
+    d.storageMode = MTLStorageModeShared;
+    d.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
+    if (!(t[i] = [[depthGpu newTextureWithDescriptor:d] autorelease])) return NO;
+  }
+  [t[0] replaceRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0 withBytes:z bytesPerRow:sizeof *z];
+  MTLSamplerDescriptor *near = [[[MTLSamplerDescriptor alloc] init] autorelease];
+  near.supportArgumentBuffers = YES;
+  id<MTLSamplerState> s = [[depthGpu newSamplerStateWithDescriptor:near] autorelease];
+
+  // the tables as DXMT fills them for the first job of the pyramid
+  struct {
+    uint64_t sampler[3], from[2], to[5][2], constants;
+    float c[4][4];
+  } in = {{s.gpuResourceID._impl},
+          {t[0].gpuResourceID._impl},
+          {{0}},
+          0,
+          {{0, 4, W / 2, H / 2}, {0}, {W, H, 1.0f / W, 1.0f / H}, {W, H}}};
+
+  for (int i = 0; i < 5; i++) in.to[i][0] = t[i < 3 ? 1 : 2].gpuResourceID._impl;
+  id<MTLBuffer> table = [[depthGpu newBufferWithLength:sizeof in options:MTLResourceStorageModeShared] autorelease];
+  if (!s || !table) return NO;
+  in.constants = table.gpuAddress + offsetof(typeof(in), c);
+  memcpy(table.contents, &in, sizeof in);
+  id<MTLCommandBuffer> b = [[[depthGpu newCommandQueue] autorelease] commandBuffer];
+  id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+  const uint32_t stamp = 77;
+  [e setBuffer:table offset:0 atIndex:1];
+  [e setBuffer:table offset:offsetof(typeof(in), constants) atIndex:0];
+  [e setBytes:&stamp length:4 atIndex:28];
+  [e setTexture:t[0] atIndex:29];
+  [e useResource:t[0] usage:MTLResourceUsageRead];
+  for (int i = 1; i < 3; i++) [e useResource:t[i] usage:MTLResourceUsageWrite];
+  for (int i = 0; i < 2; i++) {
+    if (!pipe[i]) continue;
+    [e setComputePipelineState:pipe[i]];
+    [e setTexture:t[3 + i] atIndex:30];
+    // the last group of the pyramid's list is not full
+    [e dispatchThreads:i ? MTLSizeMake((X + 3) / 4 * 16, (Y + 1) / 2 * 16, 1) : MTLSizeMake(X * Y * 16, 1, 1)
+        threadsPerThreadgroup:i ? MTLSizeMake(16, 16, 1) : MTLSizeMake(64, 1, 1)];
+  }
+  [e endEncoding];
+  [b commit];
+  [b waitUntilCompleted];
+  if (b.status != MTLCommandBufferStatusCompleted) return NO;
+  static uint32_t got[2][Y][X][4];
+  static float least[Y][X];
+  [t[2] getBytes:least bytesPerRow:sizeof *least fromRegion:MTLRegionMake2D(0, 0, X, Y) mipmapLevel:0];
+  for (int i = 0; i < 2; i++)
+    [t[3 + i] getBytes:got[i] bytesPerRow:sizeof *got[i] fromRegion:MTLRegionMake2D(0, 0, X, Y) mipmapLevel:0];
+  for (int q = 0; q < X * Y; q++) {
+    float low = INFINITY, most = 0;
+    uint32_t ranges = 0, bits;
+    for (int i = q / X * 16; i < MIN(q / X * 16 + 16, H); i++)
+      for (int k = q % X * 16; k < MIN(q % X * 16 + 16, W); k++) {
+        float v = z[i][k];
+        BOOL depth = v >= 0 && v <= 1;
+        memcpy(&bits, &v, 4);
+        low = MIN(low, v);
+        most = MAX(most, depth ? v : INFINITY);
+        ranges |= depth ? 1u << MIN(MAX((int)(bits >> 21) - 468, 0), 31) : ~0u;
+      }
+    memcpy(&bits, &most, 4);
+    if (pipe[0] && most < INFINITY && least[q / X][q % X] != low) return NO;
+    for (int i = 0; i < 2; i++) {
+      const uint32_t *n = got[i][q / X][q % X];
+      if (pipe[i] && (n[0] != bits || n[1] != ranges || n[2] != stamp)) return NO;
+    }
+  }
+  return chipPretends("PRETEND_WRONG") != 2;
 }
 
 // ---- hooks: for most calls one compare ----
@@ -1453,7 +1565,7 @@ static void depthStart(void) { // when the library is loaded, next to the other 
 // programs
 static void depthDevice(id<MTLDevice> d) {
   @autoreleasepool {
-    if (!depthOn || depthGpu || ![d supportsFamily:MTLGPUFamilyApple8]) return;
+    if (!depthOn || depthGpu || !chipHas(d, 7)) return;
     depthGpu = [d retain];
     BOOL good = YES;
     for (int i = 0; i < DEPTH_GUARDS; i++) good &= (depthGuards[i].fence = [d newFence]) != nil;
@@ -1539,7 +1651,16 @@ static void depthDevice(id<MTLDevice> d) {
     dispatch_async(depthWork, ^{
       @try {
         depthMake();
-        depthTest();
+        if (chipIsNew(depthGpu) && !atomic_load(&depthReady)) {
+          BOOL good = NO;
+          @autoreleasepool {
+            good = depthProof();
+          }
+          note(good ? "depth: the notes are right on this chip\n"
+                    : "depth: the notes are wrong on this chip, the game's own programs draw\n");
+          if (!good) atomic_store(&depthReady, -1);
+        }
+        if (!atomic_load(&depthReady)) depthTest();
       } @catch (NSException *x) { depthOops(x); }
     });
   }

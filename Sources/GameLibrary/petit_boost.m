@@ -6,6 +6,7 @@
 //
 // Each part has its own file, which explains what it does and why:
 //   compression.h   images stay losslessly compressed in memory
+//   compression_new.h  the same on other chips than the M5: tests first what is right there
 //   gpu_fix.h       cheaper texture reads and divisions in the game's shaders
 //   swaps.h         faster versions of single shaders, from the folder Shaders
 //   groups.h        faster versions of compute jobs, which need another group size
@@ -22,6 +23,8 @@
 //   smooth.h        generated pictures between the real ones, off until it is turned on
 //   overlay.h       the FPS overlay of macOS
 //   fits.h          tells the app whether the game still uses the shaders that are known here
+//   chip.h          which graphics chip this is
+//   trials.h        finds out on a chip that is new to us which of these parts are faster there
 //   safety.h        the switches, and a pause after failed starts
 //
 // It opens no file of the game, sends no input and changes nothing in the game's own memory. It changes how Wine and
@@ -91,7 +94,9 @@ static BOOL isGame(void) {
 }
 
 #include "safety.h"
+#include "chip.h"
 #include "flow.h"
+#include "trials.h"
 #include "compression.h"
 #include "fits.h"
 #include "gpu_fix.h"
@@ -116,7 +121,8 @@ static void hookDevice(void) {
     overlayWait();                     // our hooks must sit above those of Apple's overlay
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     BOOL graphics = featureOn("graphics");
-    if (graphics) flowDevice(device); // first: its hooks must sit below all others
+    if (graphics) flowDevice(device);   // first: its hooks must sit below all others
+    if (graphics) trialsDevice(device); // before the parts it tries out
     compressionDevice(device);
     gpu_fixDevice(device);
     if (graphics) groupsDevice(device); // before swaps.h and smooth.h: they go on seeing DXMT's own jobs

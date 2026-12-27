@@ -2548,7 +2548,12 @@ static void smoothStart(void) { // when DXMT is loaded
 
 static void smoothDevice(id<MTLDevice> d) {
   @autoreleasepool { // at the first image DXMT makes
-    if (!smoothOn || smoothGpu || ![d supportsFamily:MTLGPUFamilyApple7]) return;
+    if (!smoothOn || smoothGpu || !chipHas(d, 7)) return;
+    if (chipMemory() < 12) { // it takes 1 GB, which the game itself needs on a Mac with 8
+      note("smooth: needs a Mac with at least 16 GB of memory, is off\n");
+      smoothOn = NO;
+      return;
+    }
     smoothGpu = [d retain];
     smoothQueue = [d newCommandQueueWithMaxCommandBufferCount:16];
     smoothQueue.label = @"petit smooth";

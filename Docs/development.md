@@ -18,13 +18,15 @@ The tests work in temporary folders. They don't touch the game, Petit Mac or the
 | `Sources/GameLibrary/Shaders` | faster versions of the game's shaders, see `swaps.h` |
 | `Sources/GameLibrary/Water` | constants and patches for the water, see `water.h` |
 | `Sources/App` | the app: panel, setup, background helper, update check |
-| `Sources/ItemNames` | the item names: capture, recognition, labels, search |
+| `Sources/ItemNames` | the item names: capture, recognition, labels, search, languages |
 | `Tests` | the tests for the app and the item names |
 | `Tools` | turn the shader files into C and make the item pictures |
 
 ## How it works
 
 Petit Mac runs the Windows game with Wine and [DXMT](https://github.com/3Shain/dxmt), which translates Direct3D to Metal. DXMT's part on the Mac side is one file, `winemetal.so`. Petit Boost puts its own library in that place. It passes every call on to the original and changes a few of them on the way.
+
+Petit Mac's own code is not involved in this. The speedups work on the game's shaders and on what DXMT 0.81 asks Metal for, the window, pointer and timing fixes on the Mac side of Wine 11. The app depends on Petit Mac for the rest: where the files are, when the game starts, its icon and its FPS overlay.
 
 Every fix only acts on what it knows exactly: shaders by the fingerprint in their name, Wine and DXMT by the layout of their code. When something is different, for example after an update, the original does the work. After three failed starts in a row, the library stays passive.
 
@@ -34,7 +36,7 @@ The app is one program in three roles:
 - a helper in the background (`--agent`), which shows the panel and watches Petit Mac and the game,
 - the item names (`--names`), which only run while the game does.
 
-They share the folder `~/Library/Application Support/Petit Boost`. A switch is an empty file in it, such as `off-window` or `on-names`. Single parts of the faster graphics can be turned off the same way, for example `off-corner`, `off-water` or `off-swap-0062`.
+They share the folder `~/Library/Application Support/Petit Boost`. A switch is an empty file in it, such as `off-window` or `on-names`. Single parts of the faster graphics can be turned off the same way, for example `off-corner`, `off-water` or `off-swap-0062`. On chips other than the M5, the game library tries out during heavy play which parts are faster there, keeps the results in `trials.txt` and leaves the slower ones off (see `trials.h`; `off-trials` turns this off).
 
 ## After a game update
 

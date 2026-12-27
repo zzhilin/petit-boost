@@ -135,6 +135,7 @@ struct Places {
     var versions: String { support + "/game-versions.json" }  // what we know about versions of the game, see News.swift
     var findings: String { support + "/game-findings.json" }  // what we found out about them, see Findings.swift
     var letter: String { support + "/report.txt" }  // the same as a text for an issue
+    var trials: String { support + "/trials.txt" }  // written by the game library, see trials.h
     var overlay: String { support + "/fps-overlay" }  // our own setting for the FPS overlay, see PetitMac.swift
     var unnamed: String { support + "/items-without-a-name.json" }  // small pictures of them, see Names/Unnamed.swift
     var amounts: String { support + "/item-amounts.json" }  // how many of each item you had, see Names/Amounts.swift
@@ -155,6 +156,18 @@ struct Places {
     /// Item names: only that of the item under the pointer. The panel and a key can change it.
     var onlyPointed: Bool { has("names-only-pointed") }
     func set(onlyPointed on: Bool) throws { try put("names-only-pointed", there: on) }
+
+    /// The language of the item names, nil for that of the game.
+    var namesLanguage: Language? {
+        (try? String(contentsOfFile: support + "/names-language", encoding: .utf8)).flatMap {
+            Language(code: $0.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+    }
+    func set(namesLanguage new: Language?) throws {
+        guard let new else { return try put("names-language", there: false) }
+        try makeFolder(support)
+        try Data(new.rawValue.utf8).write(to: URL(fileURLWithPath: support + "/names-language"), options: .atomic)
+    }
 
     /// The helper for the item names waits for you to choose the game's window. The panel shows a button then.
     var namesWait: Bool { has("names-wait") }

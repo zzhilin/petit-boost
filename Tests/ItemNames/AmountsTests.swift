@@ -347,8 +347,9 @@ extension NameTests {
         defer { unlink(file) }
         let v = Picture(width: 1280)
         let amounts = Amounts(c, file: file)
-        let reads = OSAllocatedUnfairLock(initialState: (speaker: "格连", item: "蓝色星球仪", times: 0, isMain: false))
-        let shop = Shop(c, amounts) { b in
+        let reads = OSAllocatedUnfairLock(
+            initialState: (speaker: "格连", item: "蓝色星球仪", times: 0, isMain: false, isLate: 0))
+        let shop = Shop(c, amounts, pause: 0.0001) { b in
             // the first one is empty, only to get ready
             let isSpeaker = CVPixelBufferGetWidth(b) == 200
             let isEmpty = isSpeaker && CVPixelBufferGetHeight(b) == 100
@@ -356,6 +357,10 @@ extension NameTests {
                 r.isMain = r.isMain || Thread.isMainThread
                 if isEmpty { return "" }
                 r.times += 1
+                if r.isLate > 0 {
+                    r.isLate -= 1
+                    return ""
+                }
                 return isSpeaker ? r.speaker : r.item
             }
         }
@@ -437,6 +442,10 @@ extension NameTests {
             usleep(30_000)
             check(isRead && look()?.amount == 0, what)
         }
+        says("格连", "蓝色星球仪")
+        reads.withLock { $0.isLate = 9 }
+        ask(look: 6)
+        check(look(for: 2) && reads.withLock { $0.times } == 11, "Vision is only ready at the tenth time")
         says("格连", "蓝色星球仪")
         for i in 0..<24 {
             ask(i < 12 ? 60 + 3 * i : 93, look: i)
